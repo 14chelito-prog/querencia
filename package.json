@@ -1,0 +1,22 @@
+{
+  "name": "querencia",
+  "version": "1.0.0",
+  "description": "Querencia · El juego de ser dos. App de juegos para parejas (web, Android e iPhone).",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "android:init": "npx cap add android && npx cap sync android",
+    "android:open": "npx cap sync android && npx cap open android",
+    "android:apk": "npx cap sync android && cd android && ./gradlew assembleDebug",
+    "ios:init": "npx cap add ios && npx cap sync ios",
+    "ios:open": "npx cap sync ios && npx cap open ios"
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/ios": "^6.1.2"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "appId": "com.querencia.app",
+  "appName": "Querencia",
+  "webDir": "public",
+  "backgroundColor": "#0b0a0d",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" }
+}

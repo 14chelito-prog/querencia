@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Querencia</title>
+<meta name="description" content="Querencia · Descarga el juego.">
+<meta name="theme-color" content="#0b0a0d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  html, body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+  .minimal-landing {
+    position: relative;
+    z-index: 1;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    gap: 22px;
+  }
+  .minimal-logo {
+    width: 112px;
+    height: 112px;
+    filter: drop-shadow(0 16px 36px rgba(212, 175, 55, 0.25));
+    animation: pulseLogo 4s ease-in-out infinite;
+  }
+  @keyframes pulseLogo {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-6px) scale(1.03); }
+  }
+  .minimal-title {
+    font-family: var(--serif);
+    font-size: clamp(3.4rem, 11vw, 6.2rem);
+    line-height: 0.95;
+    margin: 0;
+    letter-spacing: 0.02em;
+  }
+  .btn-download-main {
+    margin-top: 10px;
+    padding: 18px 36px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    box-shadow: 0 18px 45px rgba(212, 175, 55, 0.3);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .btn-download-main:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 22px 52px rgba(212, 175, 55, 0.42);
+  }
+  .btn-download-main:active {
+    transform: scale(0.98);
+  }
+</style>
+</head>
+<body>
+<div class="glow-bg"></div>
+<canvas id="fx"></canvas>
+
+<main class="minimal-landing">
+  <div class="minimal-logo" id="gameLogo" aria-hidden="true"></div>
+  <h1 class="minimal-title t-gold">Querencia</h1>
+  <button class="btn btn-gold btn-download-main" id="btnDownload" type="button">
+    <span>⬇</span>
+    <span>Descargar el juego</span>
+  </button>
+</main>
+
+<script type="module">
+  import { LOGO_SVG, startFx, modal } from './js/ui.js';
+
+  // Si ya está instalada como app (PWA o APK Capacitor), abrir directamente el acceso al juego
+  if (window.Capacitor || matchMedia('(display-mode: standalone)').matches) {
+    location.replace('app.html');
+  }
+
+  document.getElementById('gameLogo').innerHTML = LOGO_SVG;
+  startFx();
+
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+  });
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  const fileExists = (url) =>
+    fetch(url, { method: 'HEAD' })
+      .then((r) => r.ok)
+      .catch(() => false);
+
+  document.getElementById('btnDownload').addEventListener('click', async () => {
+    // 1. Si existe un APK compilado en public/downloads/querencia.apk, descargarlo
+    if (await fileExists('downloads/querencia.apk')) {
+      location.href = 'downloads/querencia.apk';
+      return;
+    }
+
+    // 2. Si el navegador permite instalar la aplicación directamente (PWA), lanzar instalación
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice.catch(() => {});
+      deferredPrompt = null;
+      return;
+    }
+
+    // 3. Mostrar instrucciones de instalación en el dispositivo + acceso al juego instalado
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const stepsHtml = isIOS
+      ? `<ol class="steps">
+          <li><span>Toca el botón <b>Compartir</b> ⬆️ en Safari.</span></li>
+          <li><span>Selecciona <b>“Agregar a pantalla de inicio”</b>.</span></li>
+          <li><span>Pulsa <b>Agregar</b> para instalar <b>Querencia</b> en tu teléfono.</span></li>
+        </ol>`
+      : `<ol class="steps">
+          <li><span>Abre el menú del navegador (<b>⋮</b> o ícono de instalar en la barra).</span></li>
+          <li><span>Elige <b>“Instalar aplicación”</b> o <b>“Agregar a pantalla principal”</b>.</span></li>
+          <li><span>Abre <b>Querencia</b> desde tu pantalla de inicio e inicia sesión.</span></li>
+        </ol>`;
+
+    modal(`
+      <h2>📲 Descargar Querencia</h2>
+      ${stepsHtml}
+      <div class="sp"></div>
+      <a class="btn btn-gold block" href="app.html">Abrir el juego ahora</a>
+    `, { centered: true });
+  });
+</script>
+</body>
+</html>

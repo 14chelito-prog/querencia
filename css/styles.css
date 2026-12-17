@@ -82,7 +82,7 @@ p { margin: 0; }
 
 /* --------------------------------------------------------------- 1. Hero */
 .hero { position: relative; min-height: 100svh; display: flex; align-items: flex-end; color: #fff; overflow: hidden; isolation: isolate; }
-.hero-img { position: absolute; inset: 0; z-index: -2; background: url(../img/hero.jpg) center 35% / cover no-repeat, linear-gradient(135deg, #6E3A5C, #2D1B2E); animation: kb 22s ease-in-out infinite alternate; }
+.hero-img { position: absolute; inset: 0; z-index: -2; background: url(../img/hero.jpg) 62% 40% / cover no-repeat, linear-gradient(135deg, #6E3A5C, #2D1B2E); animation: kb 22s ease-in-out infinite alternate; }
 @keyframes kb { to { transform: scale(1.08) translate(-1%, -1%); } }
 .hero-overlay { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(45, 27, 46, .45) 0%, rgba(45, 27, 46, .25) 30%, rgba(45, 27, 46, .72) 70%, rgba(45, 27, 46, .96) 100%); }
 .hero-in { width: 100%; max-width: 1240px; margin: 0 auto; padding: 140px max(5vw, 18px) clamp(48px, 9vh, 96px); }
@@ -95,7 +95,7 @@ p { margin: 0; }
 
 /* --------------------------------------------------------------- 2. Split */
 .split { display: grid; grid-template-columns: 1fr 1fr; min-height: 88vh; }
-.split-img { position: relative; background: url(../img/pareja.jpg) center / cover no-repeat, linear-gradient(135deg, #F7C6CF, #E8A0B0); min-height: 420px; }
+.split-img { position: relative; background: url(../img/pareja.jpg) 55% 60% / cover no-repeat, linear-gradient(135deg, #F7C6CF, #E8A0B0); min-height: 420px; }
 .photo-tag { position: absolute; left: 24px; bottom: 24px; background: var(--cream); color: var(--plum); font-weight: 600; font-size: .85rem; padding: 10px 16px; border-radius: 999px; box-shadow: var(--shadow); }
 .split-copy { padding: clamp(40px, 7vw, 96px) max(5vw, 20px); display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .split-copy h2 { margin-bottom: 26px; max-width: 14ch; }

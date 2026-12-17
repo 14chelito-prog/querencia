@@ -1,0 +1,2 @@
+Coloca aquí el archivo querencia.apk si quieres que el botón "Android" lo descargue directamente.
+Si no hay APK, el botón ofrece instalar la app web (funciona igual, con ícono y sin conexión).

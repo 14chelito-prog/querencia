@@ -21,19 +21,22 @@ Una web adaptable a computadora, Android e iPhone, que se puede instalar como ap
 | Juego | Modo | Niveles |
 |---|---|---|
 | Verdad o Reto | Por turnos, cartas según género, comodines y penitencias | Suave · Medio · +18 |
-| Qué tanto me conoces | **Los dos a la vez**: uno responde y el otro adivina | — |
+| Qué tanto me conoces | Uno responde y el otro adivina: **por turnos** o **en dos celulares** | — |
 | Preguntas profundas | 7 categorías | Suave · Medio · +18 |
 | Ruleta de citas | Ruleta que elige entre las 100 citas | — |
 | Reto del día | Uno nuevo cada día | Suave · Medio · +18 |
-| Test de compatibilidad | **A la vez** en una pantalla o **en dos celulares** por enlace | — |
-| Esto o aquello | **A la vez** o en dos celulares | Suave · Medio · +18 |
-| ¿Quién es más probable? | Votan **a la vez** | Suave · Medio · +18 |
-| Lenguajes del amor | Test **a la vez** | — |
-| Termómetro de pasión | Deseos compartidos **a la vez** | Medio · +18 |
+| Test de compatibilidad | **Por turnos** en un celular o **en dos celulares** con sala | — |
+| Esto o aquello | Por turnos o en dos celulares | Suave · Medio · +18 |
+| ¿Quién es más probable? | Votan en secreto, por turnos o en dos celulares | Suave · Medio · +18 |
+| Lenguajes del amor | Test por turnos o en dos celulares | — |
+| Termómetro de pasión | Deseos compartidos, por turnos o en dos celulares | Medio · +18 |
 | Yo nunca nunca, Baraja Él & Ella, Ruleta del deseo, Dados del amor, Completa la frase, Dos verdades y una mentira, Trivia, Bomba pasional, Misión secreta | Por turnos | Varios |
 | Duelo de reflejos, Carrera de toques | Pantalla dividida en un celular | — |
 
-Mientras responden a la vez, las respuestas quedan ocultas hasta que los dos eligen, y aparecen frases divertidas como *"¿Cómo vas a elegir eso, Ana, si Luis no piensa lo mismo?"*. El modo **Frente a frente** gira la mitad de la pantalla para jugar con el celular entre los dos.
+Los tests se juegan de dos formas:
+
+- **Un celular, por turnos:** una sola pantalla. Responde uno, aparece "Pasa el celular a…" y responde el otro. La primera respuesta queda oculta hasta que los dos eligen; luego se ven las dos respuestas y la frase de esa pregunta.
+- **Dos celulares, en vivo:** uno toca *Crear sala* y le pasa el código (o el enlace `?sala=CODIGO`) a su pareja. Los dos ven la misma pregunta, cada uno responde en su celular y, al responder ambos, los dos ven al mismo tiempo las respuestas y la misma frase divertida, como *"¿Cómo vas a elegir eso, Ana, si Luis no piensa lo mismo?"*. Al final ven el mismo resultado y pueden jugar otra vez juntos. Las salas viven en Supabase (tabla `q_rooms`) y se borran solas a los 2 días.
 
 ## Acceso, compras y administración
 

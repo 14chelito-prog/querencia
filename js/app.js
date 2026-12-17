@@ -95,7 +95,8 @@ const save = () => {
   if (S.rounds.day !== t) S.rounds = { day: t, n: 0 };
   save();
 })();
-const P = (i) => S.players[i];
+let ONLINE = null;   // nombres de la sala mientras se juega en dos celulares
+const P = (i) => (ONLINE || S.players)[i];
 const nm = (i) => esc(P(i).name);
 
 // ------------------------------------------------------------- Progreso
@@ -239,55 +240,246 @@ function endScreen(body, { winner = null, title, lines = [], penalty = false, ag
   $('[data-again]', body).onclick = again;
 }
 
-// ------------------------------------------------------------- Motor: los dos a la vez (tests simultáneos)
+// ------------------------------------------------------------- Motor de tests: por turnos (un celular) o en vivo (dos celulares)
+// Un celular: una sola pantalla que cambia de turno; la respuesta de cada uno queda oculta hasta que responden los dos.
+// Dos celulares: los dos se conectan a la misma sala, cada uno responde en su pantalla y ambos ven la frase y el resultado.
 function fmt(t, v) { return t.replaceAll('{a}', `<b>${esc(v.a)}</b>`).replaceAll('{b}', `<b>${esc(v.b)}</b>`).replaceAll('{n}', v.n ?? ''); }
+const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const optsOf = (cfg, q, who) => cfg.optsFor ? cfg.optsFor(q, who) : q.o;
+// La frase de cada pregunta sale del número de partida: así los dos celulares muestran exactamente la misma.
+function judge(cfg, i, A, Bn) {
+  const r = rng((cfg.seed || 1) * 31 + i * 7919 + 101);
+  if (cfg.mode === 'guess') {
+    const s = cfg.subject, ok = A[i] === Bn[i];
+    return { cls: ok ? 'same' : 'diff', quip: fmt(pick(ok ? X.QUIPS.guessOk : X.QUIPS.guessBad, r), { a: P(s).name, b: P(1 - s).name }) };
+  }
+  const kind = (k) => (cfg.isSame ? cfg.isSame(A[k], Bn[k], cfg.qs[k]) : A[k] === Bn[k]) ? 'same' : 'diff';
+  const t = kind(i); let n = 1; for (let k = i - 1; k >= 0 && kind(k) === t; k--) n++;
+  const who = r() < .5 ? 0 : 1;
+  const pool = n >= 3 ? (t === 'same' ? X.QUIPS.streakSame : X.QUIPS.streakDiff) : X.QUIPS[t];
+  return { cls: t, quip: fmt(pick(pool, r), { a: P(who).name, b: P(1 - who).name, n }) };
+}
+const qHead = (cfg, i) => `${dots(i, cfg.qs.length)}<div class="duo-q"><p class="eyebrow">${esc(cfg.label || 'Test')} · ${i + 1} de ${cfg.qs.length}</p><h3 class="q">${esc(cfg.qs[i].q)}</h3></div>`;
+function revealHTML(cfg, i, A, Bn, foot) {
+  const q = cfg.qs[i], j = judge(cfg, i, A, Bn), s = cfg.subject ?? 0;
+  const rows = [0, 1].map(k => {
+    const v = k === 0 ? A[i] : Bn[i];
+    const role = cfg.mode === 'guess' ? (k === s ? 'respondió' : 'adivinó') : 'eligió';
+    const cls = cfg.mode === 'guess' ? (k === s ? 'sel' : A[i] === Bn[i] ? 'ok' : 'bad') : j.cls === 'same' ? 'ok' : 'sel';
+    return `<div class="ans-row ${cls}"><span>${nm(k)} ${role}</span><b>${esc(optsOf(cfg, q, k)[v])}</b></div>`;
+  }).join('');
+  return `${qHead(cfg, i)}<div class="ans-reveal">${rows}</div><div class="quip ${j.cls}"><span>${j.quip}</span></div>${foot}`;
+}
+function duoFinish(body, cfg, A, Bn, extra = {}) {
+  body.innerHTML = cfg.result({ ans: [A, Bn] }); animate(body); bindEnd(body, { ...cfg, ...extra });
+  addXP(25); round(); confetti();
+}
 function duo(body, cfg) {
-  // cfg: qs [{q,o,sub?}], mode 'same'|'guess', subject (guess), paneSub(i), result(st), again
-  const st = { i: 0, ans: [[], []], cur: [null, null], f2f: false, run: { t: null, n: 0 }, quip: null, quipCls: '' };
-  const N = cfg.qs.length;
-  const render = () => {
-    const q = cfg.qs[st.i], both = st.cur[0] !== null && st.cur[1] !== null;
-    body.innerHTML = `${dots(st.i, N)}<div class="duo-q"><p class="eyebrow">${cfg.label || 'Respondan a la vez'} · ${st.i + 1} de ${N}</p><h3 class="q">${esc(q.q)}</h3></div>
-      ${st.quip ? `<div class="quip ${st.quipCls}"><span>${st.quip}</span></div>` : `<div class="quip"><span>${fmt(cfg.intro || 'Elijan al mismo tiempo, sin mirar la respuesta del otro.', { a: P(0).name, b: P(1).name })}</span></div>`}
-      <div class="duo ${st.f2f ? 'face2face' : ''}">${[0, 1].map(i => `<div class="pane ${st.cur[i] !== null && !both ? 'locked' : ''} ${both ? 'reveal' : ''}" data-p="${i}">
-        <div class="pane-h"><b>${nm(i)}</b><small>${esc(cfg.paneSub ? cfg.paneSub(i) : 'Tu respuesta')}</small></div>
-        <div class="opts">${(cfg.optsFor ? cfg.optsFor(q, i) : q.o).map((o, k) => optHTML(o, k, both && st.cur[i] === k ? (cfg.mode === 'guess' && i !== cfg.subject ? (st.cur[0 + (cfg.subject === 0 ? 0 : 1)] === k ? 'ok' : 'bad') : 'sel') : '')).join('')}</div>
-        <div class="lockmsg">Respuesta guardada.<br>Esperando a ${nm(1 - i)}…</div></div>`).join('')}</div>
-      <div class="duo-tools"><button class="toggle ${st.f2f ? 'on' : ''}" id="f2f"><i></i>Frente a frente</button>
-        ${both ? `<button class="btn btn-coral" id="dNext">${st.i + 1 >= N ? 'Ver resultado' : 'Siguiente'}</button>` : ''}</div>`;
-    $('#f2f', body).onclick = () => { st.f2f = !st.f2f; render(); };
-    $$('.pane', body).forEach(pn => {
-      const i = +pn.dataset.p;
-      $$('.opt', pn).forEach(b => b.onclick = () => {
-        if (st.cur[i] !== null) return;
-        st.cur[i] = +b.dataset.i; vib();
-        if (st.cur[1 - i] === null) { st.quip = fmt(pick(X.QUIPS.wait), { a: P(i).name, b: P(1 - i).name }); st.quipCls = ''; }
-        else reveal();
-        render();
-      });
+  if (cfg.room) return duoOnline(body, cfg);
+  const N = cfg.qs.length, A = [], Bn = []; let i = 0;
+  const order = () => cfg.mode === 'guess' ? [cfg.subject, 1 - cfg.subject] : (i % 2 ? [1, 0] : [0, 1]);
+  const ask = (step) => {
+    const who = order()[step], q = cfg.qs[i];
+    body.innerHTML = `${qHead(cfg, i)}<div class="turn-badge"><span>Turno de</span><b>${nm(who)}</b><small>${esc(cfg.paneSub ? cfg.paneSub(who) : 'Tu respuesta')}</small></div>
+      <div class="opts">${optsOf(cfg, q, who).map((o, k) => optHTML(o, k)).join('')}</div>
+      <div class="quip"><span>${step ? `${nm(1 - who)} ya respondió en secreto. Ahora tú, ${nm(who)}.` : fmt(cfg.intro || 'Respondan por turnos, sin mirar la respuesta del otro.', { a: P(0).name, b: P(1).name })}</span></div>`;
+    $$('.opt', body).forEach(b => b.onclick = () => {
+      (who === 0 ? A : Bn)[i] = +b.dataset.i; b.classList.add('sel'); vib();
+      setTimeout(() => step === 0 ? pass(who) : reveal(), 180);
     });
-    $('#dNext', body) && ($('#dNext', body).onclick = next);
+  };
+  const pass = (who) => {
+    body.innerHTML = `${dots(i, N)}<div class="pass"><span class="pass-ic">${LOCK_ICON}</span><p class="eyebrow">Respuesta guardada</p>
+      <h3 class="big-title">Pasa el celular a ${nm(1 - who)}</h3><p class="muted">La respuesta de ${nm(who)} queda oculta hasta que ${nm(1 - who)} elija la suya.</p>
+      <button class="btn btn-coral btn-lg" id="dGo">Soy ${nm(1 - who)}, ver la pregunta</button></div>`;
+    $('#dGo', body).onclick = () => ask(1);
   };
   const reveal = () => {
-    const [a, b] = st.cur; addXP(2);
-    if (cfg.mode === 'guess') {
-      const s = cfg.subject, ok = st.cur[s] === st.cur[1 - s];
-      st.quip = fmt(pick(ok ? X.QUIPS.guessOk : X.QUIPS.guessBad), { a: P(s).name, b: P(1 - s).name }); st.quipCls = ok ? 'same' : 'diff';
-      return;
-    }
-    const same = cfg.isSame ? cfg.isSame(a, b, cfg.qs[st.i]) : a === b, t = same ? 'same' : 'diff';
-    st.run = st.run.t === t ? { t, n: st.run.n + 1 } : { t, n: 1 };
-    const who = Math.random() < .5 ? 0 : 1;
-    const pool = st.run.n >= 3 ? (same ? X.QUIPS.streakSame : X.QUIPS.streakDiff) : X.QUIPS[t];
-    st.quip = fmt(pick(pool), { a: P(who).name, b: P(1 - who).name, n: st.run.n }); st.quipCls = t;
+    addXP(2);
+    body.innerHTML = revealHTML(cfg, i, A, Bn, `<div class="acts"><button class="btn btn-coral" id="dNext">${i + 1 >= N ? 'Ver resultado' : 'Siguiente'}</button></div>`);
+    $('#dNext', body).onclick = () => (++i >= N ? duoFinish(body, cfg, A, Bn) : ask(0));
   };
-  const next = () => {
-    st.ans[0].push(st.cur[0]); st.ans[1].push(st.cur[1]); st.cur = [null, null]; st.quip = null;
-    if (++st.i >= N) { body.innerHTML = cfg.result(st); animate(body); bindEnd(body, cfg); addXP(25); round(); confetti(); return; }
-    render();
-  };
-  render();
+  ask(0);
 }
+
+// ------------------------------------------------------------- Salas (dos celulares)
+const ROOM = { R: null, timer: null, busy: false, view: null };
+const ROOM_KEYS = 'querencia2_rooms';
+const roomKeys = () => { try { return JSON.parse(localStorage.getItem(ROOM_KEYS) || '{}'); } catch { return {}; } };
+const saveRoomKey = (code, key) => { const m = roomKeys(); m[code] = { key, at: Date.now() }; for (const [c, v] of Object.entries(m)) if (Date.now() - v.at > 2 * 864e5) delete m[c]; try { localStorage.setItem(ROOM_KEYS, JSON.stringify(m)); } catch { } };
+const roomLink = (code) => `${location.origin}${location.pathname}?sala=${code}`;
+const playersOf = (d) => [d.players[0] || { name: 'Jugador 1', g: 'm' }, d.players[1] || { name: 'Tu pareja', g: 'h' }];
+function stopRoom() { clearTimeout(ROOM.timer); ROOM.R = null; ROOM.view = null; ONLINE = null; paintCounters(); }
+function roomError(r) {
+  if (r.error === 'sesion') return sessionEnded();
+  toast(Cloud.errorText(r), 4000);
+}
+// Consulta la sala cada segundo y medio; avisa a la vista activa solo si algo cambió.
+function pollRoom() {
+  clearTimeout(ROOM.timer);
+  const R = ROOM.R; if (!R) return;
+  ROOM.timer = setTimeout(async () => {
+    if (ROOM.R !== R) return;
+    if (!ROOM.busy) {
+      const r = await Cloud.roomState(TOKEN, R.code, R.key, R.d.version);
+      if (ROOM.R !== R) return;
+      if (r.ok) { R.seen = r.partner_seen; if (!r.same && r.version > R.d.version) R.d = r; ROOM.view && ROOM.view(); }
+      else if (r.error === 'sesion') return sessionEnded();
+      else if (r.error === 'sala_no_existe') { toast('La sala ya no existe.'); stopRoom(); return closeModal(); }
+    }
+    pollRoom();
+  }, document.visibilityState === 'visible' ? 1500 : 5000);
+}
+function useRoom(R) {
+  if (ROOM.R !== R) { ROOM.R = R; pollRoom(); }
+  ONLINE = playersOf(R.d);
+  M.cleanup = stopRoom;
+}
+// Entra a jugar con la sala (los dos celulares abren el mismo juego con la misma partida).
+function launchRoom(R) {
+  const go = () => openGame(R.d.game, { room: R });
+  if (R.d.level === 'x' && !unlocked()) { const body = openModal({ eyebrow: 'Sala ' + R.code, title: G[R.d.game].title }); return gateAdult(body, go, closeModal); }
+  go();
+}
+async function restartRoom(R, opts) {
+  ROOM.busy = true;
+  const r = await Cloud.roomRestart(TOKEN, R.code, R.key, R.d.round, Math.floor(Math.random() * 1e9), opts);
+  ROOM.busy = false;
+  if (!r.ok) return roomError(r);
+  R.d = r; ROOM.view && ROOM.view();
+}
+function duoOnline(body, cfg) {
+  const R = cfg.room, N = cfg.qs.length, me = R.d.me, round0 = R.d.round;
+  useRoom(R);
+  let i = 0, last = '', finished = false;
+  const pair = (k) => R.d.answers[k] || [null, null];
+  const col = (p) => cfg.qs.map((_, k) => pair(k)[p]);
+  const partner = () => nm(1 - me);
+  const offline = () => (R.seen ?? R.d.partner_seen ?? 0) > 20;
+  const xpDone = new Set();
+  const status = () => `<p class="room-status ${offline() ? 'warn' : ''}"><i></i>Sala ${esc(R.code)} · ${offline() ? `${partner()} parece desconectado. Puede volver a entrar con el código ${esc(R.code)}.` : `${partner()} está conectado`}</p>`;
+  const view = () => {
+    if (R.d.round !== round0) { ROOM.view = null; return G[R.d.game].start(body, R.d.level, { room: R }); }
+    if (finished) return;
+    if (i >= N) {
+      if (cfg.qs.some((_, k) => pair(k)[0] === null || pair(k)[1] === null)) return;
+      finished = true;
+      const s = R.d.opts.subject ?? 0;
+      return duoFinish(body, cfg, col(0), col(1), {
+        again: () => restartRoom(R, R.d.opts),
+        swap: () => restartRoom(R, { ...R.d.opts, subject: 1 - s }),
+      });
+    }
+    const p = pair(i), mine = p[me], theirs = p[1 - me];
+    const key = [i, mine, theirs, offline()].join('|');
+    if (key === last) return; last = key;
+    const q = cfg.qs[i];
+    if (mine === null) {
+      body.innerHTML = `${qHead(cfg, i)}<div class="turn-badge"><span>Responde en tu celular</span><b>${nm(me)}</b><small>${esc(cfg.paneSub ? cfg.paneSub(me) : 'Tu respuesta')}</small></div>
+        <div class="opts">${optsOf(cfg, q, me).map((o, k) => optHTML(o, k)).join('')}</div>
+        <div class="quip"><span>${theirs !== null ? `${partner()} ya respondió. Te toca, ${nm(me)}.` : `${partner()} está respondiendo lo mismo en su celular.`}</span></div>${status()}`;
+      $$('.opt', body).forEach(b => b.onclick = () => answer(+b.dataset.i));
+    } else if (theirs === null) {
+      const r = rng((cfg.seed || 1) * 17 + i);
+      body.innerHTML = `${qHead(cfg, i)}<div class="ans-reveal"><div class="ans-row sel"><span>Tu respuesta</span><b>${esc(optsOf(cfg, q, me)[mine])}</b></div>
+        <div class="ans-row wait"><span>${partner()}</span><b>Pensando…</b></div></div>
+        <div class="quip"><span>${fmt(pick(X.QUIPS.wait, r), { a: P(me).name, b: P(1 - me).name })}</span></div>${status()}`;
+    } else {
+      if (!xpDone.has(i)) { xpDone.add(i); addXP(2); }
+      body.innerHTML = revealHTML(cfg, i, col(0), col(1), `<div class="acts"><button class="btn btn-coral" id="dNext">${i + 1 >= N ? 'Ver resultado' : 'Siguiente'}</button></div>${status()}`);
+      $('#dNext', body).onclick = () => { i++; last = ''; view(); };
+    }
+  };
+  const answer = async (k) => {
+    const p = [...pair(i)]; p[me] = k; R.d.answers = { ...R.d.answers, [i]: p }; vib(); view();
+    ROOM.busy = true;
+    const r = await Cloud.roomAnswer(TOKEN, R.code, R.key, round0, i, k);
+    ROOM.busy = false;
+    if (r.ok) { R.d = r; }
+    else if (r.error === 'ronda_vieja') { const s = await Cloud.roomState(TOKEN, R.code, R.key, -1); if (s.ok) R.d = s; }
+    else { const p2 = [...pair(i)]; p2[me] = null; R.d.answers = { ...R.d.answers, [i]: p2 }; last = ''; roomError(r); }
+    view();
+  };
+  ROOM.view = view;
+  view();
+}
+
+// Elegir cómo jugar: un celular por turnos, o dos celulares en vivo.
+function duoMode(body, id, lv, cfg, seed, roomOpts = {}) {
+  body.innerHTML = `<p class="turn">¿Cómo quieren jugar?</p><div class="opts">
+    <button class="opt big" id="mOne">Un celular, por turnos<small>Una sola pantalla: responde uno, pasa el celular y responde el otro</small></button>
+    <button class="opt big" id="mTwo">Dos celulares, en vivo<small>Cada uno responde en su celular y los dos ven el resultado al mismo tiempo</small></button></div>`;
+  $('#mOne', body).onclick = () => duo(body, cfg);
+  $('#mTwo', body).onclick = () => roomLobby(body, id, lv, seed, roomOpts);
+}
+const whoHTML = (pre) => `<div class="field"><label>¿Quién eres tú?</label><div class="seg who-seg">${[0, 1].map(i => `<button type="button" data-w="${i}" class="${i === pre ? 'on' : ''}">${esc(S.players[i].name)}</button>`).join('')}</div></div>`;
+function bindWho(body, pre) {
+  let w = pre;
+  $$('.who-seg button', body).forEach(b => b.onclick = () => { w = +b.dataset.w; $$('.who-seg button', body).forEach(x => x.classList.toggle('on', x === b)); });
+  return () => S.players[w];
+}
+function roomLobby(body, id, lv, seed, roomOpts) {
+  body.innerHTML = `<div class="grid2">
+    <div class="panel"><b>Crear una sala</b><p class="muted small" style="margin:6px 0 12px">Tu pareja entra con el código desde su celular.</p>${whoHTML(0)}<button class="btn btn-coral btn-block" id="rNew">Crear sala</button></div>
+    <div class="panel"><b>Unirme a la sala de mi pareja</b><p class="muted small" style="margin:6px 0 12px">Escribe el código que ves en su celular.</p>
+      <div class="field"><input class="input code-in" id="rCode" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Código de 6 letras"></div>
+      <button class="btn btn-plum btn-block" id="rJoin">Unirme</button></div></div>`;
+  const me = bindWho(body, 0);
+  $('#rCode', body).oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+  $('#rJoin', body).onclick = () => joinRoom($('#rCode', body).value);
+  $('#rNew', body).onclick = async (e) => {
+    const b = e.currentTarget, p = me(); b.disabled = true;
+    const r = await Cloud.roomCreate(TOKEN, id, lv, seed, roomOpts, p.name, p.g);
+    b.disabled = false;
+    if (!r.ok) return roomError(r);
+    saveRoomKey(r.code, r.key);
+    const R = { code: r.code, key: r.key, d: r };
+    useRoom(R);
+    const link = roomLink(r.code);
+    const paint = () => {
+      if (R.d.players[1]) { ROOM.view = null; toast(`${esc(R.d.players[1].name)} se unió. ¡A jugar!`); return launchRoom(R); }
+    };
+    body.innerHTML = `<div class="center room-wait"><p class="eyebrow">Sala creada</p><h3 class="big-title">Código de la sala</h3>
+      <div class="room-code" id="rcCode">${esc(r.code)}</div>
+      <p class="muted">En el celular de tu pareja: abran Querencia, elijan este mismo juego, toquen <b>Dos celulares, en vivo</b> y escriban el código. O envíenle el enlace.</p>
+      <div class="share"><input data-link readonly value="${esc(link)}"><button class="btn btn-coral btn-sm" data-copy>Copiar</button></div>
+      <a class="btn btn-plum btn-sm" style="margin-top:10px" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent('Juguemos en Querencia. Entra a la sala ' + r.code + ': ' + link)}">Enviar por WhatsApp</a>
+      <p class="room-status"><i></i>Esperando a tu pareja…</p></div>`;
+    bindEnd(body, {});
+    ROOM.view = paint;
+  };
+}
+// Quien se une entra como el otro jugador (si el nombre coincide con el de quien creó la sala, el servidor usa el otro).
+async function joinRoom(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) return toast('El código de la sala tiene 6 letras y números.');
+  const r = await Cloud.roomJoin(TOKEN, code, S.players[1], S.players[0], roomKeys()[code]?.key);
+  if (!r.ok) return roomError(r);
+  const key = r.key || roomKeys()[code]?.key;
+  saveRoomKey(code, key);
+  launchRoom({ code, key, d: r });
+}
+// Unirse desde un enlace ?sala=CODIGO
+function joinFromLink(code) {
+  const body = openModal({ eyebrow: 'Dos celulares, en vivo', title: 'Unirse a la sala ' + code });
+  body.innerHTML = `<div class="panel center" style="max-width:460px;margin:0 auto"><p class="muted" style="margin-bottom:14px">Tu pareja te invitó a jugar en vivo: cada uno responde en su celular y los dos ven el resultado al mismo tiempo.</p><button class="btn btn-coral btn-block" id="rGo">Entrar a la sala</button></div>`;
+  $('#rGo', body).onclick = () => joinRoom(code);
+}
+
+// Datos de la partida: de la sala (dos celulares) o nuevos (un celular).
+function gameCtx(opts, lv) {
+  const R = opts.room;
+  if (R) { ONLINE = playersOf(R.d); return { R, seed: +R.d.seed || 1, o: R.d.opts || {}, lv: R.d.level }; }
+  return { R: null, seed: Math.floor(Math.random() * 1e9) + 1, o: opts, lv };
+}
+// Arranca un test: en la sala, por turnos, o primero pregunta cómo quieren jugar.
+function play(body, id, c, cfg, roomOpts = {}) {
+  cfg = { ...cfg, seed: c.seed };
+  if (c.R) return duo(body, { ...cfg, room: c.R });
+  if (c.o.turns) return duo(body, cfg);
+  duoMode(body, id, c.lv, cfg, c.seed, roomOpts);
+}
+
 function bindEnd(body, cfg) {
   $('[data-again]', body) && ($('[data-again]', body).onclick = cfg.again);
   $('[data-swap]', body) && ($('[data-swap]', body).onclick = cfg.swap);
@@ -300,22 +492,6 @@ function gauge(pct, big, small) {
   return `<div class="gauge"><svg width="200" height="200"><circle cx="100" cy="100" r="${r}" stroke="rgba(45,27,46,.08)" stroke-width="14" fill="none"/><circle class="ring" cx="100" cy="100" r="${r}" stroke="#FF5E7E" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-t="${c * (1 - pct)}" style="transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)"/></svg><div class="v"><div><b>${big}</b><small>${small}</small></div></div></div>`;
 }
 const endButtons = (extra = '') => `<div class="sp"></div><div class="acts"><button class="btn btn-plum-outline" data-close-end>Salir</button>${extra}<button class="btn btn-coral" data-again>Jugar otra vez</button></div>`;
-
-// ------------------------------------------------------------- Motor: un jugador (modo dos celulares por enlace)
-function solo(body, { qs, who, label, onDone }) {
-  let i = 0; const ans = [];
-  const render = () => {
-    const q = qs[i];
-    body.innerHTML = `${dots(i, qs.length)}<p class="eyebrow center">${esc(label)} · ${i + 1} de ${qs.length}</p><h3 class="q">${esc(q.q)}</h3>
-      <div class="opts">${q.o.map((o, k) => optHTML(o, k)).join('')}</div>
-      <div class="quip"><span>${esc(who)}, ${pick(['tu pareja responderá lo mismo en su celular. ¿Coincidirán?', 'responde con el corazón: después se comparan.', 'nada de responder lo que crees que tu pareja quiere oír.', 'piensa rápido: la primera respuesta suele ser la verdadera.'])}</span></div>`;
-    $$('.opt', body).forEach(b => b.onclick = () => { b.classList.add('sel'); vib(); ans.push(+b.dataset.i); setTimeout(() => (++i >= qs.length ? onDone(ans) : render()), 200); });
-  };
-  render();
-}
-const enc = (a) => a.join('');
-const dec = (s) => (s || '').split('').map(Number);
-const linkFor = (params) => `${location.origin}${location.pathname}?${new URLSearchParams(params)}`;
 
 // =====================================================================
 //  JUEGOS
@@ -357,14 +533,14 @@ G.vr = {
 
 // ------------------------------------------------------------- Qué tanto me conoces
 G.know = {
-  title: 'Qué tanto me conoces', eyebrow: 'Los dos a la vez', levels: false, modes: ['Los dos a la vez', 'Misma pantalla'],
-  how: ['Uno es el <b>protagonista</b> y responde sobre sí mismo.', 'Al mismo tiempo, el otro intenta <b>adivinar</b> qué respondió.', 'Las respuestas se ocultan hasta que los dos eligen.', 'Cada acierto suma. Al final pueden cambiar los roles.'],
+  title: 'Qué tanto me conoces', eyebrow: 'Por turnos o en dos celulares', levels: false, modes: ['Un celular, por turnos', 'Dos celulares, en vivo'],
+  how: ['Uno es el <b>protagonista</b> y responde sobre sí mismo.', 'El otro intenta <b>adivinar</b> qué respondió.', '<b>En un celular:</b> responde el protagonista, pasa el celular y responde el otro. La respuesta queda oculta.', '<b>En dos celulares:</b> cada uno responde en el suyo y los dos ven el resultado de cada pregunta al mismo tiempo.', 'Cada acierto suma. Al final pueden cambiar los roles.'],
   start(body, lv, opts = {}) {
-    const s = opts.subject ?? 0;
-    const qs = shuffle([...B.KNOW, ...X.KNOW_EXTRA]).slice(0, 8);
-    duo(body, {
+    const c = gameCtx(opts, lv), s = c.o.subject ? 1 : 0;
+    const qs = shuffle([...B.KNOW, ...X.KNOW_EXTRA], rng(c.seed)).slice(0, 8);
+    play(body, 'know', c, {
       qs, mode: 'guess', subject: s, label: `Sobre ${P(s).name}`,
-      intro: `${P(s).name} responde la verdad. ${P(1 - s).name} intenta adivinar. ¡A la vez!`,
+      intro: `${P(s).name} responde la verdad. ${P(1 - s).name} intenta adivinar.`,
       paneSub: (i) => i === s ? 'Responde sobre ti' : `Adivina a ${P(s).name}`,
       result: (st) => {
         const ok = qs.filter((_, i) => st.ans[s][i] === st.ans[1 - s][i]).length, pct = ok / qs.length;
@@ -372,8 +548,8 @@ G.know = {
           <div class="res-list">${qs.map((q, i) => { const a = st.ans[s][i], b = st.ans[1 - s][i]; return `<div class="res-item ${a === b ? 'ok' : ''}"><div><b>${esc(q.q)}</b><span>${nm(s)}: ${esc(q.o[a])}${a === b ? ' · acertado' : ` · ${nm(1 - s)} dijo: ${esc(q.o[b])}`}</span></div></div>`; }).join('')}</div>
           ${endButtons(`<button class="btn btn-soft" data-swap>Cambiar roles</button>`)}`;
       },
-      again: () => G.know.start(body, lv, { subject: s }), swap: () => G.know.start(body, lv, { subject: 1 - s }),
-    });
+      again: () => G.know.start(body, lv, { turns: true, subject: s }), swap: () => G.know.start(body, lv, { turns: true, subject: 1 - s }),
+    }, { subject: s });
   },
 };
 
@@ -455,7 +631,7 @@ G.daily = {
   },
 };
 
-// ------------------------------------------------------------- Test de compatibilidad (a la vez o en dos celulares)
+// ------------------------------------------------------------- Test de compatibilidad
 const compatQs = (seed) => { const r = rng(seed); return shuffle(Object.keys(B.COMPAT_AREAS).flatMap(a => shuffle(B.COMPAT.filter(q => q.a === a), r).slice(0, 2)), r); };
 function compatResult(qs, A, Bn, nA, nB) {
   const areas = {}, items = [];
@@ -469,54 +645,20 @@ function compatResult(qs, A, Bn, nA, nB) {
     ${strong.length ? `<h4 style="margin:20px 0 4px">Donde coinciden</h4><div class="res-list">${strong.map(x => `<div class="res-item ok"><div><b>${esc(x.q.q)}</b><span>Los dos: ${esc(x.q.o[x.a])}</span></div></div>`).join('')}</div>` : ''}
     ${talk.length ? `<h4 style="margin:20px 0 4px">Para conversar esta noche</h4><div class="res-list">${talk.map(x => `<div class="res-item"><div><b>${esc(x.q.q)}</b><span>${esc(nA)}: ${esc(x.q.o[x.a])} · ${esc(nB)}: ${esc(x.q.o[x.b])}</span></div></div>`).join('')}</div>` : ''}`;
 }
-function linkGame(body, { id, qs, seed, title, resultFn, link, extra = {} }) {
-  // link: {a, n, b, m} desde la URL, o vacío para empezar
-  if (link?.a && link?.b) { body.innerHTML = resultFn(dec(link.a), dec(link.b), link.n, link.m) + endButtons(); animate(body); bindEnd(body, { again: () => openGame(id) }); return; }
-  body.innerHTML = `<div class="panel"><div class="field"><label>${link?.a ? `${esc(link.n)} ya respondió. ¿Cómo te llamas?` : '¿Cómo te llamas?'}</label><input class="input" id="lnName" value="${esc(link?.a ? P(1).name : P(0).name)}" maxlength="24"></div>
-    <button class="btn btn-coral btn-block" id="lnGo">${link?.a ? 'Responder y ver resultado' : 'Empezar en mi celular'}</button></div>`;
-  $('#lnGo', body).onclick = () => {
-    const me = $('#lnName', body).value.trim() || 'Yo';
-    solo(body, {
-      qs, who: me, label: title, onDone: (ans) => {
-        addXP(25); round();
-        if (link?.a) {
-          const share = linkFor({ j: id, s: seed, ...extra, a: link.a, n: link.n, b: enc(ans), m: me });
-          body.innerHTML = resultFn(dec(link.a), ans, link.n, me) + `<div class="sp"></div><div class="panel"><b>Envíale el resultado a ${esc(link.n)}</b><div class="share"><input data-link readonly value="${esc(share)}"><button class="btn btn-coral btn-sm" data-copy>Copiar</button></div>
-            <a class="btn btn-plum btn-sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Mira nuestro resultado en Querencia: ' + share)}">Enviar por WhatsApp</a></div>` + endButtons();
-          confetti();
-        } else {
-          const share = linkFor({ j: id, s: seed, ...extra, a: enc(ans), n: me });
-          body.innerHTML = `<div class="center"><p class="eyebrow">Listo, ${esc(me)}</p><h3 class="big-title">Ahora le toca a tu pareja</h3><p class="muted">Envíale este enlace. Responderá las mismas preguntas en su celular y los dos verán el resultado.</p></div><div class="sp"></div>
-            <div class="panel"><div class="share"><input data-link readonly value="${esc(share)}"><button class="btn btn-coral btn-sm" data-copy>Copiar</button></div>
-            <a class="btn btn-plum btn-sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Responde este test conmigo en Querencia: ' + share)}">Enviar por WhatsApp</a></div>` + endButtons();
-        }
-        animate(body); bindEnd(body, { again: () => openGame(id) });
-      },
-    });
-  };
-}
-function chooseMode(body, onSame, onLink) {
-  body.innerHTML = `<p class="turn">¿Cómo quieren responder?</p><div class="opts">
-    <button class="opt big" id="mSame">En esta pantalla<small style="font-family:var(--sans);font-size:.82rem;font-weight:500;color:var(--muted)">Los dos a la vez, cada uno en su lado</small></button>
-    <button class="opt big" id="mLink">Cada uno en su celular<small style="font-family:var(--sans);font-size:.82rem;font-weight:500;color:var(--muted)">Respondes tú y le envías un enlace</small></button></div>`;
-  $('#mSame', body).onclick = onSame; $('#mLink', body).onclick = onLink;
-}
 G.compat = {
-  title: 'Test de compatibilidad', eyebrow: 'Los dos a la vez', levels: false, wide: true,
-  how: ['12 preguntas al azar sobre 6 áreas: comunicación, diversión, intimidad, futuro, dinero y rutina.', '<b>En una pantalla:</b> cada uno responde en su lado al mismo tiempo. Las respuestas se ocultan hasta que los dos eligen.', '<b>En dos celulares:</b> respondes tú y le envías un enlace a tu pareja.', 'Mientras responden, la app comenta sus coincidencias… y sus diferencias.', 'Al final: porcentaje, resultado por área y temas para conversar.'],
+  title: 'Test de compatibilidad', eyebrow: 'Por turnos o en dos celulares', levels: false, wide: true, modes: ['Un celular, por turnos', 'Dos celulares, en vivo'],
+  how: ['12 preguntas al azar sobre 6 áreas: comunicación, diversión, intimidad, futuro, dinero y rutina.', '<b>En un celular:</b> responde uno, pasa el celular y responde el otro. Nadie ve la respuesta del otro hasta que los dos eligen.', '<b>En dos celulares:</b> crean una sala, cada uno responde en su celular y los dos ven la frase de cada pregunta al mismo tiempo.', 'Al final: porcentaje, resultado por área y temas para conversar.'],
   start(body, lv, opts = {}) {
-    const seed = opts.link?.s ? +opts.link.s : Math.floor(Math.random() * 1e9), qs = compatQs(seed);
-    const link = () => linkGame(body, { id: 'compat', qs, seed, title: 'Test de compatibilidad', link: opts.link, resultFn: (A, Bn, nA, nB) => compatResult(qs, A, Bn, nA, nB) });
-    if (opts.link) return link();
-    chooseMode(body, () => duo(body, {
-      qs, label: 'Test de compatibilidad', intro: 'Respondan sobre ustedes mismos, al mismo tiempo. Nada de copiar.',
-      isSame: (a, b) => Math.abs(a - b) <= 0, result: (st) => compatResult(qs, st.ans[0], st.ans[1], P(0).name, P(1).name) + endButtons(),
-      again: () => G.compat.start(body, lv),
-    }), link);
+    const c = gameCtx(opts, lv), qs = compatQs(c.seed);
+    play(body, 'compat', c, {
+      qs, label: 'Test de compatibilidad', intro: 'Respondan sobre ustedes mismos. Nada de copiar.',
+      result: (st) => compatResult(qs, st.ans[0], st.ans[1], P(0).name, P(1).name) + endButtons(),
+      again: () => G.compat.start(body, lv, { turns: true }),
+    });
   },
 };
 
-// ------------------------------------------------------------- Esto o aquello (a la vez o por enlace)
+// ------------------------------------------------------------- Esto o aquello
 const ttQs = (seed, lv) => { const r = rng(seed); const T = B.THIS_THAT; const base = lv === 's' ? [...T.s, ...X.THIS_THAT_EXTRA] : lv === 'm' ? [...T.m, ...shuffle(T.s, r).slice(0, 4)] : [...T.x, ...shuffle(T.m, r).slice(0, 3)]; return shuffle(base, r).slice(0, 10).map(o => ({ q: '¿Esto o aquello?', o })); };
 function ttResult(qs, A, Bn, nA, nB) {
   const same = qs.filter((_, i) => A[i] === Bn[i]).length, pct = same / qs.length;
@@ -524,66 +666,67 @@ function ttResult(qs, A, Bn, nA, nB) {
     <div class="res-list">${qs.map((q, i) => `<div class="res-item ${A[i] === Bn[i] ? 'ok' : ''}"><div><b>${esc(q.o[0])} o ${esc(q.o[1])}</b><span>${esc(nA)}: ${esc(q.o[A[i]])} · ${esc(nB)}: ${esc(q.o[Bn[i]])}</span></div></div>`).join('')}</div>`;
 }
 G.tt = {
-  title: 'Esto o aquello', eyebrow: 'Los dos a la vez', levels: 'smx', wide: true,
-  how: ['Aparecen dos opciones. Cada uno elige la suya al mismo tiempo.', 'Pueden jugar en una pantalla o cada uno en su celular con un enlace.', 'La app comenta si coinciden o no.', 'Al final ven su porcentaje de coincidencia.'],
+  title: 'Esto o aquello', eyebrow: 'Por turnos o en dos celulares', levels: 'smx', wide: true, modes: ['Un celular, por turnos', 'Dos celulares, en vivo'],
+  how: ['Aparecen dos opciones y cada uno elige la suya.', '<b>En un celular:</b> elige uno, pasa el celular y elige el otro.', '<b>En dos celulares:</b> cada uno elige en el suyo y los dos ven el resultado al mismo tiempo.', 'La app comenta si coinciden o no. Al final ven su porcentaje de coincidencia.'],
   start(body, lv, opts = {}) {
-    const seed = opts.link?.s ? +opts.link.s : Math.floor(Math.random() * 1e9), L = opts.link?.l || lv, qs = ttQs(seed, L);
-    const link = () => linkGame(body, { id: 'tt', qs, seed, extra: { l: L }, title: 'Esto o aquello', link: opts.link, resultFn: (A, Bn, nA, nB) => ttResult(qs, A, Bn, nA, nB) });
-    if (opts.link) return link();
-    chooseMode(body, () => duo(body, { qs, label: 'Esto o aquello', result: (st) => ttResult(qs, st.ans[0], st.ans[1], P(0).name, P(1).name) + endButtons(), again: () => G.tt.start(body, lv) }), link);
+    const c = gameCtx(opts, lv), qs = ttQs(c.seed, c.lv);
+    play(body, 'tt', c, { qs, label: 'Esto o aquello', result: (st) => ttResult(qs, st.ans[0], st.ans[1], P(0).name, P(1).name) + endButtons(), again: () => G.tt.start(body, lv, { turns: true }) });
   },
 };
 
 // ------------------------------------------------------------- ¿Quién es más probable?
 G.likely = {
-  title: '¿Quién es más probable?', eyebrow: 'Votan los dos a la vez', levels: 'smx',
-  how: ['Lean la pregunta.', 'Cada uno vota en su lado de la pantalla, al mismo tiempo y en secreto.', 'Si coinciden, suman conexión; si no, les tocará defender su voto.', 'Al final verán quién “ganó” más categorías.'],
-  start(body, lv) {
-    const qs = shuffle(B.LIKELY[lv]).slice(0, 10).map(q => ({ q, o: [P(0).name, P(1).name] }));
-    duo(body, {
-      qs, label: 'Voten', intro: 'Cuenten hasta tres y voten. Sin mirar.', paneSub: () => 'Tu voto',
+  title: '¿Quién es más probable?', eyebrow: 'Votan los dos en secreto', levels: 'smx', modes: ['Un celular, por turnos', 'Dos celulares, en vivo'],
+  how: ['Lean la pregunta.', 'Cada uno vota en secreto: por turnos en un celular, o cada uno en el suyo.', 'Si coinciden, suman conexión; si no, les tocará defender su voto.', 'Al final verán quién “ganó” más categorías.'],
+  start(body, lv, opts = {}) {
+    const c = gameCtx(opts, lv);
+    const qs = shuffle(B.LIKELY[c.lv], rng(c.seed)).slice(0, 10).map(q => ({ q, o: [P(0).name, P(1).name] }));
+    play(body, 'likely', c, {
+      qs, label: 'Voten', intro: 'Voten en secreto, sin mirar.', paneSub: () => 'Tu voto',
       result: (st) => {
         const t = [0, 0]; let m = 0; qs.forEach((_, i) => { t[st.ans[0][i]]++; t[st.ans[1][i]]++; if (st.ans[0][i] === st.ans[1][i]) m++; });
         return `<div class="center">${gauge(m / qs.length, `${m}/${qs.length}`, 'coincidencias')}<h3 class="big-title">${t[0] === t[1] ? 'Empate total' : `${nm(t[0] > t[1] ? 0 : 1)} se lleva más votos`}</h3><p class="muted">${nm(0)}: ${t[0]} votos · ${nm(1)}: ${t[1]} votos</p></div>
           <div class="res-list">${qs.map((q, i) => `<div class="res-item ${st.ans[0][i] === st.ans[1][i] ? 'ok' : ''}"><div><b>${esc(q.q)}</b><span>${nm(0)} votó por ${nm(st.ans[0][i])} · ${nm(1)} votó por ${nm(st.ans[1][i])}</span></div></div>`).join('')}</div>${endButtons()}`;
       },
-      again: () => G.likely.start(body, lv),
+      again: () => G.likely.start(body, lv, { turns: true }),
     });
   },
 };
 
 // ------------------------------------------------------------- Termómetro de pasión
 G.heat = {
-  title: 'Termómetro de pasión', eyebrow: 'Deseos compartidos', levels: 'mx',
+  title: 'Termómetro de pasión', eyebrow: 'Deseos compartidos', levels: 'mx', modes: ['Un celular, por turnos', 'Dos celulares, en vivo'],
   how: ['Aparece una propuesta.', 'Cada uno califica en secreto cuánto le apetece: Nada, Algo, Mucho o Ya mismo.', 'Si los dos ponen Mucho o Ya mismo, es un deseo compartido.', 'Al final verán su lista de deseos compartidos.'],
-  start(body, lv) {
-    const qs = shuffle(lv === 'x' ? [...X.HEAT.x, ...X.HEAT.m] : X.HEAT.m).slice(0, 8).map(q => ({ q, o: ['Nada', 'Algo', 'Mucho', 'Ya mismo'] }));
-    duo(body, {
+  start(body, lv, opts = {}) {
+    const c = gameCtx(opts, lv);
+    const qs = shuffle(c.lv === 'x' ? [...X.HEAT.x, ...X.HEAT.m] : X.HEAT.m, rng(c.seed)).slice(0, 8).map(q => ({ q, o: ['Nada', 'Algo', 'Mucho', 'Ya mismo'] }));
+    play(body, 'heat', c, {
       qs, label: 'Califiquen en secreto', intro: 'Nadie juzga: respondan con sinceridad.', isSame: (a, b) => a >= 2 && b >= 2,
       result: (st) => {
         const hits = qs.filter((_, i) => st.ans[0][i] >= 2 && st.ans[1][i] >= 2);
         return `<div class="center"><p class="eyebrow">Resultado</p><h3 class="big-title">${hits.length} deseos compartidos</h3><p class="muted">${hits.length ? 'Agéndenlos. Ya saben qué hacer.' : 'Sigan explorando: la confianza se construye jugando.'}</p></div>
           <div class="res-list">${hits.map(h => `<div class="res-item ok"><div><b>${esc(h.q)}</b></div></div>`).join('')}</div>${endButtons()}`;
       },
-      again: () => G.heat.start(body, lv),
+      again: () => G.heat.start(body, lv, { turns: true }),
     });
   },
 };
 
 // ------------------------------------------------------------- Lenguajes del amor
 G.love = {
-  title: 'Lenguajes del amor', eyebrow: 'Test para los dos', levels: false, wide: true,
-  how: ['Diez preguntas: elijan lo que más les hace sentir amados.', 'Responden los dos a la vez, cada uno en su lado.', 'Descubran el lenguaje del amor de cada uno y cómo hablar el del otro.'],
-  start(body) {
+  title: 'Lenguajes del amor', eyebrow: 'Test para los dos', levels: false, wide: true, modes: ['Un celular, por turnos', 'Dos celulares, en vivo'],
+  how: ['Diez preguntas: elijan lo que más les hace sentir amados.', 'Responden por turnos en un celular, o cada uno en el suyo.', 'Descubran el lenguaje del amor de cada uno y cómo hablar el del otro.'],
+  start(body, lv, opts = {}) {
+    const c = gameCtx(opts, lv);
     const qs = B.LOVE_LANG_Q.map(p => ({ q: '¿Qué te hace sentir más amado/a?', o: p.map(x => x[0]), k: p.map(x => x[1]) }));
-    duo(body, {
+    play(body, 'love', c, {
       qs, label: 'Lenguajes del amor', intro: 'No hay respuestas correctas. Elijan con el corazón.',
       result: (st) => {
         const top = (i) => { const c = { P: 0, T: 0, R: 0, S: 0, C: 0 }; st.ans[i].forEach((a, k) => c[qs[k].k[a]]++); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
         return `<div class="grid2">${[0, 1].map(i => { const t = top(i), L = B.LOVE_LANG[t[0][0]]; return `<div class="panel ${i ? 'plum' : ''}"><p class="eyebrow ${i ? 'light' : ''}">${nm(i)}</p><h3>${esc(L.name)}</h3><p style="opacity:.8;margin:8px 0 14px;font-size:.92rem">${esc(L.tip)}</p>
           <div class="bars">${t.map(([k, v]) => `<div class="bar-row"><div class="lbl"><span>${esc(B.LOVE_LANG[k].name)}</span><b>${v * 10}%</b></div><div class="bar"><i data-w="${v * 10}"></i></div></div>`).join('')}</div></div>`; }).join('')}</div>${endButtons()}`;
       },
-      again: () => G.love.start(body),
+      again: () => G.love.start(body, lv, { turns: true }),
     });
   },
 };
@@ -814,10 +957,10 @@ G.taps = {
 
 // ------------------------------------------------------------- Lista "Más juegos"
 const MORE = [
-  ['tt', 'Esto o aquello', 'Dos opciones, los dos eligen a la vez.', ['A la vez', 'Dos celulares']],
-  ['likely', '¿Quién es más probable?', 'Voten en secreto y comparen.', ['A la vez']],
-  ['love', 'Lenguajes del amor', 'Descubran cómo se sienten amados.', ['Test', 'A la vez']],
-  ['heat', 'Termómetro de pasión', 'Descubran deseos compartidos.', ['Medio', '+18']],
+  ['tt', 'Esto o aquello', 'Dos opciones, cada uno elige la suya.', ['Por turnos', 'Dos celulares']],
+  ['likely', '¿Quién es más probable?', 'Voten en secreto y comparen.', ['Por turnos', 'Dos celulares']],
+  ['love', 'Lenguajes del amor', 'Descubran cómo se sienten amados.', ['Test', 'Dos celulares']],
+  ['heat', 'Termómetro de pasión', 'Descubran deseos compartidos.', ['+18', 'Dos celulares']],
   ['never', 'Yo nunca nunca', 'Confesiones con penitencia.', ['3 niveles']],
   ['deck', 'Baraja Él & Ella', 'Un mazo para cada uno.', ['3 niveles']],
   ['desire', 'Ruleta del deseo', 'Que la suerte decida el premio.', ['3 niveles']],
@@ -840,6 +983,12 @@ function openGame(id, opts = {}) {
   const g = G[id]; if (!g) return;
   const body = openModal({ eyebrow: g.eyebrow, title: g.title, wide: g.wide });
   M.id = id;
+  if (opts.room) {
+    // Partida en sala: el nivel lo eligió quien creó la sala.
+    M.level = opts.room.d.level;
+    $('#mLevels').innerHTML = `<span class="lv on room-chip">Sala ${esc(opts.room.code)}${g.levels ? ' · ' + LV[M.level] : ''}</span>`;
+    return g.start(body, M.level, opts);
+  }
   const lvs = g.levels ? g.levels.split('') : null;
   M.level = lvs ? (lvs.includes(M.level) && (M.level !== 'x' || unlocked()) ? M.level : lvs[0]) : 's';
   const paintLv = () => {
@@ -1033,12 +1182,9 @@ Acc.notices(toast);
 Acc.watch(ACC.offline);
 if (ACC.offline) toast('Sin conexión: están jugando con la copia guardada en este dispositivo.', 4000);
 
-// Enlaces de "dos celulares": ?j=compat&s=...&a=...&n=...
+// Enlace de sala para jugar en dos celulares: ?sala=CODIGO
 (function fromLink() {
-  const q = new URLSearchParams(location.search), j = q.get('j');
-  if (!j || !G[j]) return;
-  const link = { s: q.get('s'), a: q.get('a'), n: q.get('n') || 'Tu pareja', b: q.get('b'), m: q.get('m') || 'Yo', l: q.get('l') };
-  if (!/^\d+$/.test(link.s || '') || (link.a && !/^[0-3]+$/.test(link.a)) || (link.b && !/^[0-3]+$/.test(link.b)) || (link.l && !/^[smx]$/.test(link.l))) return;
-  if (link.l === 'x' && !CAN_X) { toast('Este enlace es del nivel +18, que es parte del acceso total.', 4500); history.replaceState(null, '', location.pathname); return; }
-  openGame(j, { link });
+  const code = (new URLSearchParams(location.search).get('sala') || '').toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) return;
+  joinFromLink(code);
 })();

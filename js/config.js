@@ -10,5 +10,5 @@ window.QUERENCIA_APPSTORE = '';
 // Sigue GUIA_BASE_DE_DATOS.md y pega aquí los dos datos de tu proyecto de Supabase (Project Settings, luego API).
 // IMPORTANTE: usa solo la clave pública ("publishable" sb_publishable_... o "anon public").
 // NUNCA pongas aquí la clave secreta ("secret" o "service_role"): esta página la puede ver cualquiera.
-window.QUERENCIA_SUPABASE_URL = '';   // Ejemplo: 'https://abcdefghijkl.supabase.co'
-window.QUERENCIA_SUPABASE_KEY = '';   // La clave "publishable" (sb_publishable_...) o la "anon public"
+window.QUERENCIA_SUPABASE_URL = 'https://zanyduryhhwubcuumtup.supabase.co';   // Ejemplo: 'https://abcdefghijkl.supabase.co'
+window.QUERENCIA_SUPABASE_KEY = 'sb_publishable_Mhk_87UxcAa4ujQloSsXKw_cKz6MpXl';   // La clave "publishable" (sb_publishable_...) o la "anon public"

@@ -1,0 +1,9 @@
+# Archivos que NO se publican en la página (Vercel)
+# El contenido de los juegos vive en la base de datos: así solo lo reciben cuentas con acceso.
+js/base.js
+js/extra.js
+supabase/
+herramientas/
+.github/
+*.md
+render.yaml

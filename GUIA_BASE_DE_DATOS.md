@@ -1,10 +1,10 @@
-# Guía: activar la base de datos (cuentas en cualquier dispositivo)
+# Guía: conectar la base de datos (obligatoria)
 
-Sin base de datos, cada cuenta de Querencia vive solo en el celular donde se creó. Con esta guía, las cuentas y el progreso (nivel, racha, citas cumplidas, nombres) se guardan en la nube: inician sesión en cualquier celular o computadora y encuentran todo igual.
+Querencia guarda en la base de datos las cuentas (usuario y PIN), los códigos para canjear, las compras, los ajustes del panel de administración **y el contenido de los juegos**. Así, solo las cuentas con acceso vigente reciben las cartas y preguntas, y el nivel +18 solo llega a quienes tienen acceso total.
+
+**Sin la base de datos la página muestra "Falta conectar la base de datos" y nadie puede entrar.**
 
 Usaremos **Supabase**, que es gratis para este uso. Tiempo estimado: 10 minutos. No hay que programar: solo copiar y pegar.
-
-> Primero publica la página siguiendo `GUIA_GITHUB_VERCEL.md`. Después vuelve aquí.
 
 ---
 
@@ -18,15 +18,24 @@ Usaremos **Supabase**, que es gratis para este uso. Tiempo estimado: 10 minutos.
    - **Region:** la más cercana a ustedes (por ejemplo, *South America (São Paulo)*).
 4. Toca **Create new project** y espera 1 o 2 minutos a que termine de prepararse.
 
-## 2. Crear las tablas (copiar y pegar)
+## 2. Instalar Querencia en la base de datos (copiar y pegar)
 
 1. En el menú de la izquierda, entra a **SQL Editor**.
 2. Toca **New query** (o el botón **+**).
-3. Abre el archivo `supabase/schema.sql` del proyecto, copia **todo** su contenido y pégalo en el editor.
+3. Abre el archivo **`supabase/instalar.sql`** del repositorio, copia **todo** su contenido y pégalo en el editor.
+   - En GitHub: abre el archivo, toca el botón **Copy raw file** (dos cuadraditos) arriba a la derecha.
 4. Toca **Run** (o Ctrl + Enter).
-5. Debe aparecer **Success. No rows returned**. Si sale una advertencia sobre "operaciones destructivas", confirma: el script no borra datos.
+5. Debe aparecer **Success. No rows returned**. Si sale una advertencia sobre "operaciones destructivas", confirma: el script no borra cuentas, códigos ni pedidos.
 
-Esto crea las cuentas (con la contraseña cifrada), el progreso de cada pareja y la protección contra intentos repetidos. Puedes ejecutarlo otra vez cuando quieras: no borra nada.
+Esto crea:
+
+- Las cuentas **zeus** (superadministrador) y **eris** (usuaria con acceso total sin vencimiento), las dos con PIN **1234**.
+- Las tablas de códigos, compras, ajustes y registro de actividad, protegidas: con la clave pública nadie puede leerlas, solo usar las funciones de Querencia.
+- El contenido de los juegos.
+
+Puedes ejecutarlo otra vez cuando quieras (por ejemplo, cuando el proyecto traiga cartas nuevas): no borra nada y no cambia los PIN.
+
+> Usa siempre `supabase/instalar.sql`. El archivo `supabase/esquema.sql` es solo una parte (sin el contenido de los juegos). Si ves un archivo antiguo `supabase/schema.sql`, ya no se usa.
 
 ## 3. Copiar los dos datos de conexión
 
@@ -50,24 +59,24 @@ window.QUERENCIA_SUPABASE_KEY = 'sb_publishable_xxxxxxxxxxxxxxxxxxxx';
 ```
 
 4. Toca **Commit changes** y luego **Commit changes** otra vez.
-5. Vercel publica la nueva versión solo, en unos segundos.
+5. Vercel publica la nueva versión sola, en unos segundos.
 
-## 5. Probar
+## 5. Primer ingreso (importante)
 
 1. Abre su página de Vercel y recárgala dos veces.
-2. En la pantalla de inicio debe decir: *"Su cuenta se guarda en la nube: pueden entrar desde cualquier celular o computadora."*
-3. Toca **Crear cuenta**, elige un usuario y una contraseña y entra.
-4. En otro celular, abre la página e inicia sesión con el mismo usuario: verán el mismo nivel y las mismas citas.
+2. Entra con usuario **zeus** y PIN **1234**.
+3. La página les pedirá cambiar el PIN: elijan uno de **6 a 8 números** que nadie conozca.
+4. Toquen **Admin** (arriba) para abrir el panel de administración. Sigan `GUIA_ADMIN.md`.
+5. Entren también con **eris** / **1234** y cambien su PIN.
 
-Si ya habían jugado en ese celular antes de activar la base de datos, al crear la cuenta su progreso se sube automáticamente.
+Mientras zeus y eris usen el PIN 1234, cualquiera que lea este repositorio podría entrar.
 
 ## 6. Mantener la base de datos despierta
 
-El plan gratuito de Supabase **pausa el proyecto si pasa 7 días sin uso**. Mientras está pausado no se puede iniciar sesión (el modo **Entrar sin cuenta** sigue funcionando).
+El plan gratuito de Supabase **pausa el proyecto si pasa 7 días sin uso**. Mientras está pausado nadie puede entrar a la página.
 
 El proyecto incluye una tarea automática de GitHub (`.github/workflows/mantener-supabase.yml`) que hace una consulta pequeña cada 3 días para mantenerla activa. Lee los datos de `js/config.js`, así que no hay que configurar nada más.
 
-- Comprueba que la carpeta `.github` se subió al repositorio. Al arrastrar archivos desde la computadora, a veces las carpetas que empiezan con punto quedan ocultas. Si no está, en GitHub toca **Add file**, luego **Create new file**, escribe como nombre `.github/workflows/mantener-supabase.yml` y pega el contenido del archivo. Haz lo mismo con `.github/workflows/ping-supabase.sh`.
 - Para probarla: pestaña **Actions** del repositorio, luego **Mantener Supabase activo** y **Run workflow**. Debe terminar en verde con el mensaje *"Base de datos activa"*.
 - GitHub apaga las tareas programadas si el repositorio pasa 60 días sin cambios. Si eso ocurre, verás un aviso en **Actions** con un botón para volver a activarla.
 
@@ -77,10 +86,10 @@ Si aun así se pausa, entra a <https://supabase.com/dashboard>, abre el proyecto
 
 | Pregunta | Respuesta |
 |---|---|
-| ¿Dónde veo las cuentas creadas? | En Supabase, en **Table Editor**, tabla `q_users`. Las contraseñas aparecen cifradas (empiezan con `$2a$`), nadie puede leerlas. |
-| Olvidamos la contraseña | Como no se usa correo, no hay recuperación automática. Tú puedes borrar la cuenta en **Table Editor**, tabla `q_users` (fila, luego **Delete**), y la pareja crea otra. |
-| ¿Cómo cierro todas las sesiones de una cuenta? | En **Table Editor**, tabla `q_sessions`, borra las filas de ese usuario. La próxima vez que abran la app, les pedirá iniciar sesión. |
-| Después de 5 contraseñas incorrectas no deja entrar | Es la protección contra intentos: esperen 1 minuto. |
-| ¿Qué pasa si no hay internet? | Pueden seguir jugando: el progreso se guarda en el celular y se sube solo cuando vuelve la conexión. |
+| ¿Dónde veo las cuentas? | En la página: **Admin**, pestaña **Usuarios**. También en Supabase, **Table Editor**, tabla `q_users` (los PIN aparecen cifrados, empiezan con `$2a$`). |
+| Alguien olvidó su PIN | En **Admin**, **Usuarios**, **Editar**, **Restablecer PIN**. |
+| Olvidé el PIN de zeus | En Supabase, **SQL Editor**, ejecuten: `update public.q_users set pass_hash = extensions.crypt('482915', extensions.gen_salt('bf', 10)), fails = 0, lock_until = null where username = 'zeus';` (cambien `482915` por el PIN nuevo). |
+| Después de varios PIN incorrectos no deja entrar | Es la protección contra intentos: cada 5 fallos la cuenta se bloquea 1 minuto, luego 5, 15, 60 minutos y 6 horas. Un administrador puede desbloquearla en **Usuarios**. |
+| ¿Qué pasa si no hay internet? | Si ya entraron antes en ese celular, pueden seguir jugando con la copia guardada; el progreso se sube cuando vuelve la conexión. |
 | ¿Cuánto cuesta? | El plan gratuito de Supabase alcanza de sobra para miles de parejas. |
-| ¿Puedo volver a como estaba? | Sí: deja vacías las dos líneas de `js/config.js` y las cuentas vuelven a guardarse solo en cada dispositivo. |
+| Agregué o cambié cartas en `js/base.js` o `js/extra.js` | Ejecuten `node herramientas/generar-sql.mjs` para regenerar `supabase/instalar.sql` y vuelvan a pegarlo en el **SQL Editor**. |

@@ -2,9 +2,11 @@
 
 **Conecta, ríe y juega en pareja.**
 
-Una web adaptable a computadora, Android e iPhone, que se puede instalar como app. Es un sitio estático, sin servidor: se publica en Vercel o GitHub Pages y abre al instante.
+Una web adaptable a computadora, Android e iPhone, que se puede instalar como app. Es un sitio estático (Vercel) con base de datos en Supabase: cuentas con usuario y PIN, códigos de acceso, compras por QR o tarjeta y panel de administración.
 
-Para publicarla paso a paso, sigue **[GUIA_GITHUB_VERCEL.md](GUIA_GITHUB_VERCEL.md)**. Para que las cuentas funcionen en cualquier dispositivo, sigue **[GUIA_BASE_DE_DATOS.md](GUIA_BASE_DE_DATOS.md)**.
+1. Publicar: **[GUIA_GITHUB_VERCEL.md](GUIA_GITHUB_VERCEL.md)**.
+2. Conectar la base de datos (obligatorio): **[GUIA_BASE_DE_DATOS.md](GUIA_BASE_DE_DATOS.md)**.
+3. Administrar códigos, compras y usuarios: **[GUIA_ADMIN.md](GUIA_ADMIN.md)**.
 
 ## Secciones
 
@@ -33,20 +35,25 @@ Para publicarla paso a paso, sigue **[GUIA_GITHUB_VERCEL.md](GUIA_GITHUB_VERCEL.
 
 Mientras responden a la vez, las respuestas quedan ocultas hasta que los dos eligen, y aparecen frases divertidas como *"¿Cómo vas a elegir eso, Ana, si Luis no piensa lo mismo?"*. El modo **Frente a frente** gira la mitad de la pantalla para jugar con el celular entre los dos.
 
-## Inicio de sesión
+## Acceso, compras y administración
 
-Al abrir la página aparece una pantalla dividida: la **foto a un lado y el formulario de usuario y contraseña al otro** (en celular, la foto arriba y el formulario abajo).
+Al abrir la página aparece una pantalla dividida: la **foto a un lado y el acceso al otro** (en celular, la foto arriba).
 
-- Tiene las pestañas **Iniciar sesión** y **Crear cuenta**, y el botón **Entrar sin cuenta**.
-- Cada cuenta guarda su propio progreso: nivel, racha, citas cumplidas, nombres y PIN del +18.
-- La contraseña nunca se guarda en texto plano.
-- Tras 5 intentos fallidos, la cuenta se bloquea 1 minuto.
-- **Con base de datos (Supabase):** las cuentas y el progreso se guardan en la nube y sirven en cualquier dispositivo. Ver [GUIA_BASE_DE_DATOS.md](GUIA_BASE_DE_DATOS.md).
-  - La contraseña se guarda con bcrypt y el bloqueo por intentos se controla en el servidor.
-  - Sin conexión pueden seguir jugando: el progreso se sube solo cuando vuelve internet.
-  - Si juegan en dos celulares, se conserva lo mejor de cada uno (más experiencia y todas las citas cumplidas).
-- **Sin base de datos** (si `js/config.js` no tiene los datos de Supabase): las cuentas viven en el navegador del dispositivo donde se crearon.
-- Para cerrar sesión: menú **Personalizar nombres** o el indicador de nivel, y luego **Cerrar sesión**.
+- **Iniciar sesión** con usuario y **PIN** de 4 a 8 números. No hay entrada sin cuenta.
+- **Tengo un código:** la única forma de crear una cuenta es canjeando un código (`QRN-XXXX-XXXX-XXXX`).
+- **Comprar acceso:** elegir plan, pagar con **QR** o con **tarjeta de banco habilitada para compras por internet** (enlace de pago de su banco o pasarela), enviar el comprobante y consultar el pedido. Cuando el administrador aprueba el pago, el código aparece en **Consultar mi pedido**.
+- **Mi cuenta** (ícono de persona): plan, vencimiento, canjear código, cambiar PIN y cerrar sesión.
+- **Panel de administración** (zeus): resumen, usuarios, generar y anular códigos, aprobar compras, planes y precios, QR y enlace de pago, anuncio y registro de actividad.
+- Cuentas iniciales: **zeus** (superadministrador) y **eris** (usuaria con acceso total sin vencimiento), PIN **1234**. Cámbienlos el primer día.
+- Planes: **acceso total** (con +18) o **básico** (sin +18), por días o de por vida.
+
+### Seguridad
+
+- PIN con bcrypt, sesiones guardadas como hash, bloqueo progresivo por cuenta (1, 5, 15, 60 min y 6 h) y límites por IP.
+- El contenido de los juegos **no se publica en la página**: lo entrega la base de datos solo a cuentas con acceso vigente (y el +18 solo con acceso total). `.vercelignore` deja fuera de Vercel `js/base.js`, `js/extra.js`, `supabase/` y las guías.
+- Tablas cerradas a la clave pública; cada acción de administración se comprueba en la base de datos. Sesiones de administrador de 12 horas.
+- Encabezados de seguridad (CSP, anti-clickjacking, HTTPS obligatorio, permisos del navegador) en `vercel.json`.
+- Sin conexión pueden seguir jugando con la copia guardada si ya entraron antes en ese dispositivo; el progreso se sube cuando vuelve internet.
 
 ## Otros detalles
 
@@ -61,11 +68,15 @@ Al abrir la página aparece una pantalla dividida: la **foto a un lado y el form
 index.html            Página (5 secciones)
 css/styles.css        Estilos (crema #FFF9F5, coral #FF5E7E, ciruela #2D1B2E; Inter y Playfair Display)
 js/app.js             Lógica de juegos, muro, guía, progreso y descarga
-js/base.js            Contenido heredado de la versión 1 (cartas, preguntas, 100 citas…)
-js/extra.js           Contenido nuevo (frases divertidas, mini-retos, charlas, consejos…)
+js/acceso.js          Inicio de sesión, "Tengo un código", compras, Mi cuenta
+js/admin.js           Panel de administración
 js/cloud.js           Conexión con la base de datos (Supabase)
 js/config.js          Enlaces de descarga y datos de Supabase
-supabase/schema.sql   Script de la base de datos (se pega en Supabase)
+js/base.js, extra.js  Contenido de los juegos (NO se publica: va a la base de datos)
+supabase/instalar.sql Script completo para pegar en Supabase (esquema + contenido)
+supabase/esquema.sql  Tablas, funciones y seguridad (parte de instalar.sql)
+herramientas/         generar-sql.mjs: regenera instalar.sql si cambian las cartas
+.vercelignore         Lo que no se publica en Vercel
 .github/workflows/    Tarea que mantiene activa la base de datos gratuita
 img/                  Fotografías
 icons/                Íconos de la app
@@ -74,23 +85,16 @@ sw.js                 Uso sin conexión
 vercel.json           Cabeceras para Vercel
 ```
 
-## Probar en tu computadora
+## Si cambian las cartas
+
+Editen `js/base.js` o `js/extra.js`, ejecuten:
 
 ```bash
-npx serve .
+node herramientas/generar-sql.mjs
 ```
 
-O, con Python:
+y peguen otra vez `supabase/instalar.sql` en el **SQL Editor** de Supabase.
 
-```bash
-python3 -m http.server 8080
-```
+## Render
 
-## Publicar en Render (Static Site)
-
-Querencia v2 no tiene servidor: en Render debe ser un **Static Site**, no un Web Service. Los Static Site son gratis y no se duermen.
-
-1. En Render toca **New +** y luego **Static Site**, y elige este repositorio.
-2. Deja vacíos **Build Command** y **Root Directory**, y en **Publish Directory** escribe `.`
-3. También puedes usar **New +** y luego **Blueprint**: `render.yaml` ya describe el sitio estático.
-4. Cuando el sitio nuevo funcione, borra o suspende el Web Service anterior (el de `node server.js`).
+La página se publica en **Vercel**. Si todavía tienen un sitio en Render, apáguenlo: Render no lee `.vercelignore` y publicaría el contenido de los juegos.

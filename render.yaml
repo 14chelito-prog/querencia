@@ -1,11 +1,14 @@
+# Render Blueprint: Querencia v2 es un sitio estático (sin servidor), así que no se duerme ni hay que esperar a que despierte.
 services:
   - type: web
-    name: querencia
-    runtime: node
-    plan: free
+    runtime: static
+    name: querencia-v2
     buildCommand: ""
-    startCommand: node server.js
-    healthCheckPath: /api/health
-    envVars:
-      - key: NODE_ENV
-        value: production
+    staticPublishPath: .
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /img/*
+        name: Cache-Control
+        value: public, max-age=2592000

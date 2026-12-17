@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Querencia · Juegos para parejas</title>
+<meta name="description" content="Querencia: juegos para parejas. Verdad o reto, ¿qué tanto me conoces?, preguntas profundas, test de compatibilidad en simultáneo, 100 ideas de citas y guía nocturna.">
+<meta name="theme-color" content="#2D1B2E">
+<meta property="og:title" content="Querencia · Conecta, ríe y juega en pareja">
+<meta property="og:description" content="Juegos, retos, tests y 100 ideas de citas para parejas.">
+<meta property="og:image" content="img/hero.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Querencia">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="lock">
+
+<!-- ============================================================ INICIO DE SESIÓN (mitad foto, mitad formulario) -->
+<section class="auth" id="auth" aria-labelledby="authTitle">
+  <div class="auth-img" role="img" aria-label="Una pareja dándose un beso en un parque">
+    <div class="auth-img-copy">
+      <p class="eyebrow light">Juegos para parejas</p>
+      <p class="auth-quote">Conecta, ríe y <em>juega en pareja</em>.</p>
+      
+    </div>
+  </div>
+  <div class="auth-panel">
+    <form class="auth-form" id="authForm" novalidate>
+      <a class="logo auth-logo" aria-label="Querencia">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#FF5E7E"/></svg>
+        <span>Querencia</span>
+      </a>
+      <h1 id="authTitle">Bienvenidos de nuevo</h1>
+      <p class="muted auth-sub" id="authSub">Inicien sesión para seguir con su nivel, su racha y sus citas cumplidas.</p>
+      <div class="seg auth-tabs" role="tablist">
+        <button type="button" class="on" data-mode="login" role="tab" aria-selected="true">Iniciar sesión</button>
+        <button type="button" data-mode="register" role="tab" aria-selected="false">Crear cuenta</button>
+      </div>
+      <div class="field"><label for="authUser">Usuario</label>
+        <input class="input" id="authUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" placeholder="Ej.: anayluis" required></div>
+      <div class="field"><label for="authPass">Contraseña</label>
+        <div class="pass-wrap"><input class="input" id="authPass" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="Mínimo 4 caracteres" required>
+          <button type="button" class="pass-eye" id="authEye" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></div></div>
+      <div class="field" id="authPass2Field" hidden><label for="authPass2">Repetir contraseña</label>
+        <input class="input" id="authPass2" type="password" autocomplete="new-password" maxlength="64" placeholder="Escríbela otra vez"></div>
+      <p class="auth-err" id="authErr" role="alert"></p>
+      <button class="btn btn-coral btn-lg btn-block" id="authSubmit" type="submit">Entrar</button>
+      <p class="auth-switch" id="authSwitch">¿Primera vez? <button type="button" class="mini-link" data-mode="register">Crear una cuenta</button></p>
+      <div class="auth-or"><span>o</span></div>
+      <button class="btn btn-plum-outline btn-block" id="authGuest" type="button">Entrar sin cuenta</button>
+      <p class="auth-note">Las cuentas se guardan solo en este dispositivo.</p>
+    </form>
+  </div>
+</section>
+
+<!-- ============================================================ NAV -->
+<header class="nav" id="nav">
+  <a class="logo" href="#inicio" aria-label="Querencia, inicio">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#FF5E7E"/></svg>
+    <span>Querencia</span>
+  </a>
+  <nav class="links" aria-label="Secciones">
+    <a href="#como">Cómo funciona</a><a href="#juegos">Juegos</a><a href="#ideas">Ideas</a><a href="#guia">Guía nocturna</a>
+  </nav>
+  <div class="nav-r">
+    <button class="lvl-chip" id="lvlChip" title="Tu progreso"><span id="lvlNum">Nv. 1</span><i><b id="lvlBar"></b></i></button>
+    <button class="btn btn-coral btn-sm" data-download>Descargar</button>
+  </div>
+</header>
+
+<main>
+<!-- ============================================================ 1. HERO -->
+<section class="hero" id="inicio">
+  <div class="hero-img" role="img" aria-label="Pareja riendo junta"></div>
+  <div class="hero-overlay"></div>
+  <div class="hero-in">
+    <p class="eyebrow light">Juegos para parejas · Suave, Medio y +18</p>
+    <h1>Conecta, ríe y juega en pareja</h1>
+    <p class="hero-sub">Retos, preguntas que acercan, tests para responder a la vez y cien ideas de citas. Todo en un solo lugar, en tu celular o tu computadora.</p>
+    <div class="hero-cta">
+      <a class="btn btn-coral btn-lg" href="#juegos">Empezar a jugar</a>
+      <button class="btn btn-glass btn-lg" id="surprise">Sorpréndenos</button>
+    </div>
+    <ul class="hero-stats"><li><b>21</b> juegos</li><li><b>160+</b> ideas</li><li><b>1.000+</b> cartas y preguntas</li></ul>
+  </div>
+</section>
+
+<!-- ============================================================ 2. CÓMO FUNCIONA (split screen) -->
+<section class="split" id="como">
+  <div class="split-img" role="img" aria-label="Pareja divirtiéndose en casa"><span class="photo-tag">Hecho para jugar juntos</span></div>
+  <div class="split-copy">
+    <p class="eyebrow">Cómo funciona</p>
+    <h2>Tres pasos y ya están jugando</h2>
+    <ol class="steps">
+      <li><div><b>Pongan sus nombres.</b> Las cartas se dirigen a cada uno por su nombre y se adaptan a si son él o ella.</div></li>
+      <li><div><b>Elijan un juego y un nivel.</b> Suave para empezar, Medio para subir la temperatura y +18 protegido con PIN.</div></li>
+      <li><div><b>Jueguen por turnos o a la vez.</b> En los tests responden los dos al mismo tiempo, en la misma pantalla o cada uno en su celular.</div></li>
+    </ol>
+    <div class="counters" aria-live="polite">
+      <div class="counter"><span class="c-lbl">Turno de</span><b id="cTurn">Ana</b><button class="mini-link" id="swapTurn">Cambiar turno</button></div>
+      <div class="counter"><span class="c-lbl">Racha</span><b><span id="cStreak">1</span> <small>días</small></b><span class="c-note" id="cStreakNote">¡Sigan así!</span></div>
+      <div class="counter"><span class="c-lbl">Rondas hoy</span><b id="cRounds">0</b><span class="c-note" id="cRank">Rango: Chispa</span></div>
+    </div>
+    <button class="btn btn-plum" id="editPlayers">Personalizar nombres</button>
+  </div>
+</section>
+
+<!-- ============================================================ 3. JUEGOS (bento grid) -->
+<section class="games" id="juegos">
+  <div class="sec-head">
+    <p class="eyebrow">Juegos principales</p>
+    <h2>Elijan su forma de jugar</h2>
+  </div>
+  <div class="bento">
+    <article class="b-card b-feat" data-game="vr">
+      <div class="b-img" style="background-image:url(img/verdad-reto.jpg)"></div>
+      <div class="b-body"><span class="b-tag">Destacado · 3 niveles</span><h3>Verdad o Reto</h3><p>Más de 200 cartas que se adaptan a él y a ella. Sumen puntos, usen comodines y paguen penitencias.</p>
+        <div class="b-acts"><button class="btn btn-coral" data-play="vr">Jugar</button><button class="btn btn-ghost-light" data-how="vr">Cómo se juega</button></div></div>
+    </article>
+    <article class="b-card b-med" data-game="know">
+      <div class="b-img" style="background-image:url(img/conocer.jpg)"></div>
+      <div class="b-body"><span class="b-tag">A la vez</span><h3>Qué tanto me conoces</h3><p>Uno responde sobre sí mismo, el otro adivina. Al mismo tiempo.</p>
+        <div class="b-acts"><button class="btn btn-coral" data-play="know">Jugar</button><button class="btn btn-ghost-light" data-how="know">Cómo se juega</button></div></div>
+    </article>
+    <article class="b-card b-med2" data-game="deep">
+      <div class="b-img" style="background-image:url(img/profundas.jpg)"></div>
+      <div class="b-body"><span class="b-tag">7 categorías</span><h3>Preguntas profundas</h3><p>Para conocerse de verdad: sueños, infancia, valores e intimidad.</p>
+        <div class="b-acts"><button class="btn btn-coral" data-play="deep">Jugar</button><button class="btn btn-ghost-light" data-how="deep">Cómo se juega</button></div></div>
+    </article>
+    <article class="b-card b-sm" data-game="roulette">
+      <div class="b-img" style="background-image:url(img/ruleta.jpg)"></div>
+      <div class="b-body"><h3>Ruleta de citas</h3>
+        <div class="b-acts"><button class="btn btn-coral btn-sm" data-play="roulette">Jugar</button><button class="btn btn-ghost-light btn-sm" data-how="roulette">Cómo</button></div></div>
+    </article>
+    <article class="b-card b-sm2 b-solid" data-game="daily">
+      <div class="b-body"><span class="b-tag" id="dailyTag">Hoy</span><h3>Reto del día</h3><p class="daily-preview" id="dailyPreview"></p>
+        <div class="b-acts"><button class="btn btn-coral btn-sm" data-play="daily">Jugar</button><button class="btn btn-ghost-light btn-sm" data-how="daily">Cómo</button></div></div>
+    </article>
+    <article class="b-card b-wide" data-game="compat">
+      <div class="b-img" style="background-image:url(img/compat.jpg)"></div>
+      <div class="b-body"><span class="b-tag">Nuevo · los dos a la vez</span><h3>Test de compatibilidad</h3><p>Respondan en simultáneo, en una pantalla o en dos celulares.</p>
+        <div class="b-acts"><button class="btn btn-coral" data-play="compat">Jugar</button><button class="btn btn-ghost-light" data-how="compat">Cómo se juega</button></div></div>
+    </article>
+  </div>
+
+  <div class="sec-head small"><p class="eyebrow">Más juegos</p><h3 class="h3">Para que nunca se aburran</h3></div>
+  <div class="more" id="moreGames"></div>
+</section>
+
+<!-- ============================================================ 4. MURO DE IDEAS (masonry) -->
+<section class="wall-sec" id="ideas">
+  <div class="sec-head row">
+    <div><p class="eyebrow">Muro de ideas</p><h2>Cien citas y mucho más</h2></div>
+    <p class="wall-count"><b id="doneCount">0</b> ideas cumplidas</p>
+  </div>
+  <div class="filters" role="tablist" aria-label="Filtrar ideas">
+    <button class="filter on" data-f="all" role="tab" aria-selected="true">Todas</button>
+    <button class="filter" data-f="cita" role="tab" aria-selected="false">Citas</button>
+    <button class="filter" data-f="mini" role="tab" aria-selected="false">Mini-retos</button>
+    <button class="filter" data-f="charla" role="tab" aria-selected="false">Charla</button>
+  </div>
+  <div class="wall" id="wall"></div>
+  <div class="center"><button class="btn btn-plum-outline" id="wallMore">Ver más ideas</button></div>
+</section>
+
+<!-- ============================================================ 5. GUÍA NOCTURNA (editorial) -->
+<section class="night" id="guia">
+  <div class="ed-grid">
+    <div class="ed-head">
+      <p class="eyebrow light">Guía nocturna · Edición especial</p>
+      <h2>El arte de una noche<br><em>sin pantallas</em></h2>
+      <p class="ed-lead">Pequeños rituales para convertir una noche cualquiera en la noche que recordarán. Lean, elijan uno y apaguen el celular.</p>
+    </div>
+    <figure class="ed-img" role="img" aria-label="Mesa con velas para una cena romántica"><figcaption>Una lámpara baja y dos velas bastan.</figcaption></figure>
+    <blockquote class="ed-quote"><p id="pullQuote">Amar no es mirarse el uno al otro; es mirar juntos en la misma dirección.</p><cite>Antoine de Saint-Exupéry</cite></blockquote>
+    <aside class="ritual">
+      <p class="eyebrow">Ritual de ambiente</p>
+      <h3>Prepara la escena</h3>
+      <ul id="ritualList"></ul>
+      <button class="btn btn-coral btn-sm" id="ritualDone">Ritual listo</button>
+    </aside>
+    <article class="tip">
+      <span class="tip-num" id="tipNum">01</span>
+      <div><h3 id="tipTitle"></h3><p id="tipBody"></p>
+        <div class="tip-acts"><button class="btn btn-light" id="nextTip">Siguiente consejo</button><span class="tip-of" id="tipOf"></span></div></div>
+    </article>
+    <figure class="ed-img2" role="img" aria-label="Pareja abrazada de noche"></figure>
+  </div>
+</section>
+</main>
+
+<!-- ============================================================ DESCARGA + FOOTER -->
+<footer class="foot" id="descargar">
+  <div class="dl">
+    <div>
+      <p class="eyebrow light">Descarga</p>
+      <h2>Lleva Querencia en tu celular</h2>
+      <p>Instálala gratis en Android, iPhone o tu computadora. Funciona sin conexión y se abre a pantalla completa, como cualquier app.</p>
+    </div>
+    <div class="dl-btns">
+      <button class="store" data-download="android"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18a.4.4 0 00-.69-.4l-1.87 3.23A11.5 11.5 0 0012 8.1c-1.74 0-3.38.37-4.88 1.03L5.25 5.9a.4.4 0 00-.69.4L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg><span><small>Descargar para</small>Android</span></button>
+      <button class="store" data-download="ios"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46a4.22 4.22 0 00-3.32-1.8c-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-2.99-.79a4.43 4.43 0 00-3.75 2.27c-1.6 2.78-.41 6.89 1.15 9.15.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.24-.02 2.02-1.12 2.77-2.23a9.9 9.9 0 001.26-2.58 3.98 3.98 0 01-2.42-3.67zM14.1 5.86A3.97 3.97 0 0015.03 3a4.06 4.06 0 00-2.63 1.36 3.8 3.8 0 00-.95 2.76 3.36 3.36 0 002.65-1.26z"/></svg><span><small>Descargar para</small>iPhone</span></button>
+      <button class="store" data-download="pc"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18a1 1 0 011 1v11a1 1 0 01-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 01-1-1V5a1 1 0 011-1zm1 2v9h16V6H4z"/></svg><span><small>Instalar en</small>Computadora</span></button>
+    </div>
+  </div>
+  <div class="foot-bottom">
+    <span class="logo-txt">Querencia</span>
+    <span>El juego de ser dos. Contenido +18 solo para mayores de edad y siempre con consentimiento.</span>
+    <span class="credits">Fotografías: Unsplash.</span>
+  </div>
+</footer>
+
+<!-- ============================================================ MODAL -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <header class="m-head">
+      <div><p class="eyebrow" id="mEyebrow"></p><h2 id="mTitle"></h2></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </header>
+    <div class="m-levels" id="mLevels"></div>
+    <div class="m-body" id="mBody"></div>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/config.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

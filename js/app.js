@@ -24,6 +24,15 @@ const ICON = {
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="#FF5E7E"/></svg>',
 };
 
+// ------------------------------------------------------------- Instalación como app
+// Chrome avisa que la app se puede instalar apenas abre la página (todavía en la pantalla de inicio de sesión):
+// hay que escuchar ese aviso ANTES de iniciar sesión, si no se pierde y el botón "Descargar" solo mostraría los pasos.
+let deferred = null, installed = false;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+addEventListener('appinstalled', () => { installed = true; deferred = null; toast('Querencia quedó instalada. Búsquenla en su pantalla de inicio.'); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
 // ------------------------------------------------------------- Acceso (usuario + PIN, códigos y compras: js/acceso.js)
 const ACC = await Acc.start();
 const B = ACC.B, X = ACC.X, USER = ACC.user, TOKEN = ACC.token;
@@ -981,15 +990,19 @@ $('#surprise').onclick = () => {
 // =====================================================================
 //  DESCARGA (app instalable en Android, iPhone y computadora)
 // =====================================================================
-let deferred = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
-addEventListener('appinstalled', () => toast('Querencia quedó instalada. Búsquenla en su pantalla de inicio.'));
 const apkExists = () => fetch(window.QUERENCIA_APK || 'downloads/querencia.apk', { method: 'HEAD' }).then(r => r.ok).catch(() => false);
 async function download(kind) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (!kind) kind = ios ? 'ios' : /android/i.test(navigator.userAgent) ? 'android' : 'pc';
+  if (isStandalone()) { toast('Ya están usando Querencia instalada como app.'); return; }
+  // Primero el instalador del navegador: debe abrirse en el mismo toque, sin esperas.
+  if (kind !== 'ios' && deferred) {
+    const d = deferred; deferred = null;
+    d.prompt();
+    d.userChoice.then(c => { if (c.outcome === 'accepted') toast('Instalando Querencia…'); }).catch(() => { });
+    return;
+  }
   if (kind === 'android' && await apkExists()) { location.href = window.QUERENCIA_APK || 'downloads/querencia.apk'; return; }
-  if (kind !== 'ios' && deferred) { deferred.prompt(); deferred.userChoice.finally(() => deferred = null); return; }
   if (kind === 'ios' && window.QUERENCIA_APPSTORE) { location.href = window.QUERENCIA_APPSTORE; return; }
   const steps = {
     android: ['Abre esta página en <b>Chrome</b>.', 'Toca el menú de tres puntos, arriba a la derecha.', 'Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.', 'Querencia aparecerá con su ícono, como cualquier app.'],
@@ -998,7 +1011,7 @@ async function download(kind) {
   };
   const body = openModal({ eyebrow: 'Descargar', title: 'Instalar Querencia' });
   body.innerHTML = `<div class="seg" id="dlSeg">${[['android', 'Android'], ['ios', 'iPhone'], ['pc', 'Computadora']].map(([k, l]) => `<button data-k="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`).join('')}</div><div class="sp"></div><div class="howto" id="dlSteps"></div>
-    <p class="muted" style="font-size:.88rem">Es gratis, ocupa muy poco espacio y funciona sin conexión.</p>`;
+    <p class="muted" style="font-size:.88rem">Es gratis, ocupa muy poco espacio y funciona sin conexión.${installed ? ' Ya la instalaron en este dispositivo: búsquenla en su pantalla de inicio.' : kind === 'ios' ? ' En iPhone, Apple solo permite instalarla así, desde Safari.' : ' Si el botón no abrió el instalador, puede que ya esté instalada o que su navegador no lo permita: sigan estos pasos.'}</p>`;
   const paint = (k) => { $('#dlSteps', body).innerHTML = `<ol>${steps[k].map(s => `<li>${s}</li>`).join('')}</ol>`; $$('#dlSeg button', body).forEach(b => b.classList.toggle('on', b.dataset.k === k)); };
   $$('#dlSeg button', body).forEach(b => b.onclick = () => paint(b.dataset.k)); paint(kind);
 }
@@ -1019,7 +1032,6 @@ $('.nav-r').insertAdjacentHTML('afterbegin', `${ADMIN ? '<button class="btn btn-
 Acc.notices(toast);
 Acc.watch(ACC.offline);
 if (ACC.offline) toast('Sin conexión: están jugando con la copia guardada en este dispositivo.', 4000);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 
 // Enlaces de "dos celulares": ?j=compat&s=...&a=...&n=...
 (function fromLink() {

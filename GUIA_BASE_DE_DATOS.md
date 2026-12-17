@@ -82,6 +82,16 @@ El proyecto incluye una tarea automática de GitHub (`.github/workflows/mantener
 
 Si aun así se pausa, entra a <https://supabase.com/dashboard>, abre el proyecto y toca **Restore project**. No se pierde nada.
 
+## Actualizar: salas para jugar en dos celulares
+
+Si ya habías instalado Querencia antes, solo falta agregar las salas:
+
+1. En GitHub abre `supabase/salas.sql` y toca el botón **Copy raw file** (dos cuadritos, arriba a la derecha del archivo).
+2. En Supabase entra a **SQL Editor**, toca **New query**, pega y presiona **Run**.
+3. Abajo debe aparecer **Salas instaladas correctamente**.
+
+No borra usuarios, códigos, compras ni contenido, y se puede ejecutar más de una vez.
+
 ## Preguntas frecuentes
 
 | Pregunta | Respuesta |

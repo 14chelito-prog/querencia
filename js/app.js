@@ -5,6 +5,8 @@
 // =====================================================================
 import * as Cloud from './cloud.js';
 import * as Acc from './acceso.js';
+import * as Fx from './efectos.js';
+import { initCarta, lvClass } from './carta.js';
 
 // ------------------------------------------------------------- Utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -21,7 +23,8 @@ const LETTERS = 'ABCD';
 const ICON = {
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
-  heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="#FF5E7E"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="#EC2D63"/></svg>',
+  heartLine: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
 };
 
 // ------------------------------------------------------------- Instalación como app
@@ -43,7 +46,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-logout]'))
 
 // ------------------------------------------------------------- Estado (uno por cuenta)
 const KEY = 'querencia2:' + USER;
-const DEF = { players: [{ name: 'Ana', g: 'm' }, { name: 'Luis', g: 'h' }], turn: 0, xp: 0, streak: 1, last: null, rounds: { day: '', n: 0 }, total: 0, done: [], daily: {}, adult: false, pin: null, ritual: [], tip: 0, best: 0 };
+const DEF = { players: [{ name: 'Ana', g: 'm' }, { name: 'Luis', g: 'h' }], turn: 0, xp: 0, streak: 1, last: null, rounds: { day: '', n: 0 }, total: 0, done: [], daily: {}, adult: false, pin: null, ritual: [], tip: 0, best: 0, favs: [] };
 const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 let S = { ...DEF, ...(readJSON(KEY) || {}) };
 
@@ -57,6 +60,7 @@ const setSync = (st) => { syncState = st; $$('[data-sync]').forEach(e => e.textC
 const mergeState = (r, l) => ({
   ...r, ...l, xp: Math.max(r.xp || 0, l.xp || 0), total: Math.max(r.total || 0, l.total || 0), best: Math.max(r.best || 0, l.best || 0),
   done: [...new Set([...(r.done || []), ...(l.done || [])])], daily: { ...(r.daily || {}), ...(l.daily || {}) },
+  favs: Array.isArray(l.favs) ? l.favs : (r.favs || []),
 });
 async function pushNow(keepalive = false) {
   clearTimeout(pushTimer); pushTimer = null;
@@ -117,9 +121,9 @@ function paintProgress() {
 }
 function paintCounters(bump) {
   $('#cTurn').textContent = P(S.turn).name;
-  $('#cStreak').textContent = S.streak;
+  Fx.odo($('#cStreak'), S.streak);
   $('#cStreakNote').textContent = S.streak >= 7 ? '¡Semana perfecta!' : S.streak >= 3 ? '¡Van muy bien!' : 'Vuelvan mañana';
-  $('#cRounds').textContent = S.rounds.n;
+  Fx.odo($('#cRounds'), S.rounds.n);
   if (bump) $$('.counter').forEach(c => { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); });
   paintProgress();
 }
@@ -134,7 +138,7 @@ function confetti(n = 90) {
   const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;z-index:95;pointer-events:none';
   const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; document.body.appendChild(c);
   const x = c.getContext('2d'); x.scale(d, d);
-  const cols = ['#FF5E7E', '#2D1B2E', '#FFB3C2', '#F7EDE6', '#E8466A'];
+  const cols = ['#EC2D63', '#FF7A9C', '#F7EDF0', '#8E1B3E', '#E9C48A'];
   const ps = Array.from({ length: n }, () => ({ x: innerWidth / 2, y: innerHeight / 2.6, vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 3, s: 5 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: pick(cols) }));
   let f = 0;
   (function loop() { x.clearRect(0, 0, innerWidth, innerHeight); for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += .35; p.vx *= .99; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); } if (++f < 110) requestAnimationFrame(loop); else c.remove(); })();
@@ -215,13 +219,13 @@ function gateAdult(body, onOk, onCancel) {
 // =====================================================================
 const fill = (t, actor) => esc(t.replace(/^[HM]\|/, '')).replaceAll('{p}', `<strong>${nm(1 - actor)}</strong>`).replaceAll('{y}', `<strong>${nm(actor)}</strong>`);
 const genderOk = (t, g) => !(t.startsWith('H|') && g !== 'h') && !(t.startsWith('M|') && g !== 'm');
-const dots = (n, max) => `<div class="dots">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
+const dots = (n, max) => `<div class="dots" data-n="${n}" data-max="${max}" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${n}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
 const scoreHTML = (sc, turn, labels) => `<div class="score">${[0, 1].map(i => `<div class="pl ${turn === i ? 'on' : ''}"><span>${nm(i)}</span><b>${labels ? labels[i] : sc[i]}</b></div>`).join('')}</div>`;
 let cardSeq = 0;
 function cardHTML(kind, text, lvl = 's', foot = '') {
   const id = 'fc' + (++cardSeq);
-  requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.classList.add('on')));
-  return `<div class="card-wrap"><div class="flip" id="${id}"><div class="face back"><span>Querencia</span></div>
+  requestAnimationFrame(() => requestAnimationFrame(() => Fx.deal(document.getElementById(id))));
+  return `<div class="card-wrap"><div class="flip" id="${id}"><div class="face back"><span>Q</span></div>
     <div class="face front ${lvl}"><span class="k">${esc(kind)}</span><div class="t">${text}</div>${foot ? `<span class="f">${foot}</span>` : ''}</div></div></div>`;
 }
 const optHTML = (o, i, cls = '') => `<button class="opt ${cls}" data-i="${i}"><span class="l">${LETTERS[i] || i + 1}</span><span>${esc(o)}</span></button>`;
@@ -489,7 +493,7 @@ function bindEnd(body, cfg) {
 function animate(root) { requestAnimationFrame(() => requestAnimationFrame(() => { $$('.bar i[data-w]', root).forEach(b => b.style.width = b.dataset.w + '%'); $$('.ring', root).forEach(a => a.style.strokeDashoffset = a.dataset.t); })); }
 function gauge(pct, big, small) {
   const r = 88, c = 2 * Math.PI * r;
-  return `<div class="gauge"><svg width="200" height="200"><circle cx="100" cy="100" r="${r}" stroke="rgba(45,27,46,.08)" stroke-width="14" fill="none"/><circle class="ring" cx="100" cy="100" r="${r}" stroke="#FF5E7E" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-t="${c * (1 - pct)}" style="transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)"/></svg><div class="v"><div><b>${big}</b><small>${small}</small></div></div></div>`;
+  return `<div class="gauge"><svg width="200" height="200"><circle cx="100" cy="100" r="${r}" stroke="rgba(255,255,255,.08)" stroke-width="14" fill="none"/><circle class="ring" cx="100" cy="100" r="${r}" stroke="#EC2D63" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-t="${c * (1 - pct)}" style="transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1)"/></svg><div class="v"><div><b>${big}</b><small>${small}</small></div></div></div>`;
 }
 const endButtons = (extra = '') => `<div class="sp"></div><div class="acts"><button class="btn btn-plum-outline" data-close-end>Salir</button>${extra}<button class="btn btn-coral" data-again>Jugar otra vez</button></div>`;
 
@@ -578,7 +582,7 @@ G.deep = {
 
 // ------------------------------------------------------------- Ruleta (componente)
 function wheelHTML(labels) {
-  const N = labels.length, step = 360 / N, cols = ['#FF5E7E', '#2D1B2E', '#E8466A', '#4A2E4C'];
+  const N = labels.length, step = 360 / N, cols = ['#EC2D63', '#3A1422', '#8E1B3E', '#22101A'];
   const grad = labels.map((_, i) => `${cols[i % 4]} ${i * step}deg ${(i + 1) * step}deg`).join(',');
   return `<div class="wheel-box"><div class="wheel-pin"></div><div class="wheel" style="background:conic-gradient(${grad})">
     ${labels.map((l, i) => `<div class="lab" style="transform:rotate(${i * step + step / 2 - 90}deg)">${esc(l)}</div>`).join('')}</div><div class="wheel-hub">${ICON.heart}</div></div>`;
@@ -973,8 +977,88 @@ const MORE = [
   ['reflex', 'Duelo de reflejos', 'Pantalla dividida, gana el más rápido.', ['Minijuego']],
   ['taps', 'Carrera de toques', 'Diez segundos de toques sin parar.', ['Minijuego']],
 ];
-$('#moreGames').innerHTML = MORE.map(([id, t, d, tags], i) => `<article class="g-card"><span class="g-num">${pad(i + 1)}</span><h4>${esc(t)}</h4><p class="g-sub">${esc(d)}</p><div class="g-tags">${tags.map(x => `<span>${esc(x)}</span>`).join('')}</div>
-  <div class="b-acts"><button class="btn btn-coral btn-sm" data-play="${id}">Jugar</button><button class="btn btn-plum-outline btn-sm" data-how="${id}">Cómo se juega</button></div></article>`).join('');
+
+// =====================================================================
+//  LA CARTA: categorías y ficha de cada juego (solo presentación: los juegos son los mismos de G)
+// =====================================================================
+const cnt = (o) => Array.isArray(o) ? o.length : o && typeof o === 'object' ? Object.values(o).reduce((a, v) => a + cnt(v), 0) : 0;
+const CARTA = [
+  { id: 'retos', name: 'Retos', line: 'Atrévanse con verdades, retos y misiones.', img: 'verdad-reto', games: ['vr', 'daily', 'secret', 'bomb'] },
+  { id: 'preguntas', name: 'Preguntas', line: 'Conózcanse un poco más cada noche.', img: 'conocer', games: ['know', 'deep', 'two', 'complete'] },
+  { id: 'tests', name: 'Tests', line: 'Respondan juntos y midan su conexión.', img: 'compat', games: ['compat', 'love', 'tt'] },
+  { id: 'beber', name: 'Para beber', line: 'Un sorbo por cada confesión.', img: 'hero', games: ['never', 'likely'] },
+  { id: 'cartas', name: 'Cartas y deseo', line: 'Cartas, dados y ruletas que suben la temperatura.', img: 'noche-2', games: ['deck', 'dice', 'desire', 'heat'] },
+  { id: 'mini', name: 'Minijuegos', line: 'Un celular, dos dedos, mucha prisa.', img: 'pareja', games: ['reflex', 'taps', 'trivia'] },
+  { id: 'citas', name: 'Citas', line: 'Que la suerte elija su próxima cita.', img: 'ruleta', games: ['roulette'] },
+];
+// Ficha: frase corta (máx. 8 palabras), intensidad 1–5, foto y tercer dato [número, etiqueta, ¿se cuenta como carta?]
+const FICHA = {
+  vr: ['Verdad o reto, con puntos y penitencias.', 3, 'verdad-reto', () => [cnt(B.TRUTHS) + cnt(B.DARES) + cnt(B.PACKS), 'cartas', 1]],
+  daily: ['Un reto nuevo para ustedes cada día.', 2, 'idea-4', () => [cnt(X.DAILY), 'retos', 1]],
+  secret: ['Cumple tu misión sin que te descubran.', 2, 'idea-6', () => [cnt(B.SECRET), 'misiones', 1]],
+  bomb: ['Respondan rápido antes de que explote.', 3, 'idea-5', () => [cnt(B.BOMB), 'consignas', 1]],
+  know: ['Uno responde, el otro adivina.', 1, 'conocer', () => [cnt(B.KNOW) + cnt(X.KNOW_EXTRA), 'preguntas', 1]],
+  deep: ['Preguntas para conocerse de verdad.', 2, 'profundas', () => [cnt(B.DEEP), 'preguntas', 1]],
+  two: ['¿Quién engaña mejor a quién?', 2, 'idea-1', () => [cnt(X.TWO_TRUTHS), 'temas', 1]],
+  complete: ['Completa la frase sin pensarlo.', 2, 'idea-3', () => [cnt(X.COMPLETE), 'frases', 1]],
+  compat: ['Doce preguntas y su porcentaje de conexión.', 1, 'compat', () => [cnt(B.COMPAT), 'preguntas', 1]],
+  love: ['Descubran cómo se sienten amados.', 1, 'login', () => [cnt(B.LOVE_LANG_Q), 'preguntas', 1]],
+  tt: ['Dos opciones: ¿coinciden o no?', 2, 'pareja', () => [cnt(B.THIS_THAT) + cnt(X.THIS_THAT_EXTRA), 'duelos', 1]],
+  never: ['Confiesa lo que sí hiciste.', 3, 'noche-1', () => [cnt(B.NEVER), 'cartas', 1]],
+  likely: ['Voten en secreto quién lo haría.', 2, 'hero', () => [cnt(B.LIKELY), 'preguntas', 1]],
+  deck: ['Un mazo para él y otro para ella.', 3, 'noche-2', () => [cnt(B.DECK_HER) + cnt(B.DECK_HIM), 'cartas', 1]],
+  dice: ['Acción, zona y tiempo al azar.', 4, 'idea-2', () => [10, 'minutos', 0]],
+  desire: ['Gira la ruleta y cumple el premio.', 4, 'verdad-reto', () => [cnt(B.WHEEL), 'premios', 1]],
+  heat: ['Descubran qué deseos comparten.', 5, 'login', () => [cnt(X.HEAT), 'propuestas', 1]],
+  reflex: ['Toca primero cuando cambie el color.', 1, 'idea-2', () => [3, 'minutos', 0]],
+  taps: ['Diez segundos de toques sin parar.', 1, 'ruleta', () => [1, 'minuto', 0]],
+  trivia: ['Cultura romántica por turnos.', 1, 'idea-3', () => [cnt(B.TRIVIA), 'preguntas', 1]],
+  roulette: ['Gira y descubre su próxima cita.', 1, 'ruleta', () => [cnt(B.DATES), 'citas', 1]],
+};
+const ficha = (id) => { const [line, lvl, img, k] = FICHA[id], [n, unit, count] = k(); return { name: G[id].title, line, lvl, img, n, unit, count, players: 2 }; };
+// Fotos de la pareja para el fondo de la carta
+const PHOTOS = ['img/hero.jpg', 'img/pareja.jpg', 'img/verdad-reto.jpg', 'img/conocer.jpg', 'img/compat.jpg', 'img/noche-2.jpg', 'img/login.jpg', 'img/ruleta.jpg'];
+
+// ------------------------------------------------------------- Mis favoritos (06 · fly to cart)
+let carta = null;
+const isFav = (id) => (S.favs || []).includes(id);
+function paintFavs() {
+  const n = (S.favs || []).length, b = $('#favCount');
+  b.hidden = !n; if (n) Fx.odo(b, n);
+  $$('[data-fav]').forEach(x => x.setAttribute('aria-pressed', String(isFav(x.dataset.fav))));
+  carta && carta.refresh();
+}
+function toggleFav(id, src) {
+  S.favs = isFav(id) ? S.favs.filter(x => x !== id) : [...(S.favs || []), id]; save();
+  const on = isFav(id), nav = $('#favBtn');
+  if (on && src && nav.offsetParent) {
+    const thumb = document.createElement('div');
+    thumb.className = 'fly-thumb'; thumb.style.backgroundImage = `url(img/t/${FICHA[id][2]}.jpg)`;
+    Fx.fly(thumb, src, nav.querySelector('svg'), { arc: .55, rot: 20 }).then(() => { Fx.bump(nav); paintFavs(); });
+    $$('[data-fav]').forEach(x => x.setAttribute('aria-pressed', String(isFav(x.dataset.fav))));
+  } else paintFavs();
+  toast(on ? `${esc(G[id].title)} quedó en Mis favoritos.` : `${esc(G[id].title)} salió de Mis favoritos.`, 2000);
+  return on;
+}
+document.addEventListener('click', e => { const f = e.target.closest('[data-fav]'); if (f) { e.preventDefault(); toggleFav(f.dataset.fav, f); } });
+function openFavs() {
+  const body = openModal({ eyebrow: 'Guardados', title: 'Mis favoritos' });
+  const paint = () => {
+    const f = (S.favs || []).filter(id => G[id] && FICHA[id]);
+    body.innerHTML = f.length ? `<div class="fav-list">${f.map(id => `<div class="fav-row"><span class="fav-ph" style="background-image:url(img/t/${FICHA[id][2]}.jpg)"></span><div class="fav-tx"><b>${esc(G[id].title)}</b><small>${esc(FICHA[id][0])}</small></div>
+      <button class="icon-btn" data-unfav="${id}" aria-label="Quitar ${esc(G[id].title)} de favoritos"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="btn btn-coral btn-sm magnetic" data-play="${id}">Jugar</button></div>`).join('')}</div>`
+      : `<div class="empty-favs"><span class="ef-ic">${ICON.heartLine}</span><h3>Aún no guardan juegos</h3><p class="muted">Toquen el corazón de un juego en la carta.</p></div>`;
+    $$('[data-unfav]', body).forEach(b => b.onclick = () => { toggleFav(b.dataset.unfav); paint(); });
+  };
+  paint();
+}
+$('#favBtn').onclick = openFavs;
+
+// ------------------------------------------------------------- La carta completa (lista con vista previa: 05 · hover image reveal)
+const pipsHTML = (n) => `<span class="pips" role="img" aria-label="Intensidad ${n} de 5">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+$('#menuList').innerHTML = CARTA.map((c, ci) => `<section class="menu-cat"><h3><span>${pad(ci + 1)}</span>${esc(c.name)}</h3><ul>${c.games.map(id => `<li class="${lvClass(FICHA[id][1])}">
+  <button class="menu-row" data-play="${id}" data-reveal="img/t/${FICHA[id][2]}.jpg"><span class="mr-name">${esc(G[id].title)}</span><span class="mr-lead" aria-hidden="true"></span>${pipsHTML(FICHA[id][1])}</button>
+  <button class="mini-fav" data-fav="${id}" aria-pressed="${isFav(id)}" aria-label="Guardar ${esc(G[id].title)} en favoritos">${ICON.heartLine}</button></li>`).join('')}</ul></section>`).join('');
 
 // =====================================================================
 //  ABRIR JUEGOS
@@ -1170,14 +1254,17 @@ document.addEventListener('click', e => { const d = e.target.closest('[data-down
 //  NAV y arranque
 // =====================================================================
 const nav = $('#nav');
-const onScroll = () => nav.classList.toggle('solid', scrollY > innerHeight * .6);
+const onScroll = () => nav.classList.toggle('solid', scrollY > 40);
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 paintCounters(); renderDailyPreview(); renderWall(); paintTip(); paintRitual();
+Fx.initMagnetic(); Fx.initReveal(); Fx.watchModal($('#modal'));
+carta = initCarta({ cats: CARTA, game: ficha, photos: PHOTOS, play: (id) => openGame(id), isFav, toggleFav });
+paintFavs();
 
 // Botones de cuenta y administración en la barra superior
 const ADMIN = ACC.me.role === 'admin' || ACC.me.role === 'superadmin';
-$('.nav-r').insertAdjacentHTML('afterbegin', `${ADMIN ? '<button class="btn btn-plum btn-sm nav-admin" data-acc="admin">Admin</button>' : ''}
-  <button class="acc-btn" data-acc="account" aria-label="Mi cuenta" title="Mi cuenta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`);
+$('.nav-r').insertAdjacentHTML('afterbegin', `${ADMIN ? '<button class="nav-ic nav-admin" data-acc="admin" aria-label="Administración" title="Administración"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Admin</span></button>' : ''}
+  <button class="nav-ic acc-btn" data-acc="account" aria-label="Mi cuenta" title="Mi cuenta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`);
 Acc.notices(toast);
 Acc.watch(ACC.offline);
 if (ACC.offline) toast('Sin conexión: están jugando con la copia guardada en este dispositivo.', 4000);

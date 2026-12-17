@@ -1,7 +1,7 @@
 // Service worker: permite instalar Querencia y usarla sin conexión.
-const V = 'querencia-v3-4';
+const V = 'querencia-v3-5';
 // El contenido de los juegos NO está aquí: llega desde la base de datos solo con una cuenta con acceso.
-const CORE = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/acceso.js', 'js/admin.js', 'js/config.js', 'js/cloud.js', 'manifest.webmanifest', 'icons/icon-192.png', 'img/login.jpg'];
+const CORE = ['./', 'index.html', 'css/styles.css', 'js/app.js', 'js/acceso.js', 'js/admin.js', 'js/config.js', 'js/cloud.js', 'js/efectos.js', 'js/carta.js', 'manifest.webmanifest', 'icons/icon-192.png', 'img/login.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

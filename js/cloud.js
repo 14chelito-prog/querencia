@@ -44,6 +44,12 @@ export const save = (token, data, keepalive = false) => rpc('q_save', { p_token:
 export const publicInfo = () => rpc('q_public_info');
 export const orderCreate = (o) => rpc('q_order_create', { p_plan_id: o.plan, p_method: o.method, p_name: o.name, p_contact: o.contact, p_reference: o.reference || '', p_receipt: o.receipt || '' }, { timeout: 30000 });
 export const orderStatus = (order, key) => rpc('q_order_status', { p_order: order, p_key: key });
+// Salas: dos celulares jugando el mismo test en vivo
+export const roomCreate = (token, game, level, seed, opts, name, g) => rpc('q_room_create', { p_token: token, p_game: game, p_level: level, p_seed: seed, p_opts: opts, p_name: name, p_g: g });
+export const roomJoin = (token, code, me, alt, key) => rpc('q_room_join', { p_token: token, p_code: code, p_name: me.name, p_g: me.g, p_key: key || '', p_alt_name: alt.name, p_alt_g: alt.g });
+export const roomState = (token, code, key, version) => rpc('q_room_state', { p_token: token, p_code: code, p_key: key, p_version: version }, { timeout: 8000 });
+export const roomAnswer = (token, code, key, round, q, a) => rpc('q_room_answer', { p_token: token, p_code: code, p_key: key, p_round: round, p_q: q, p_a: a });
+export const roomRestart = (token, code, key, round, seed, opts) => rpc('q_room_restart', { p_token: token, p_code: code, p_key: key, p_round: round, p_seed: seed, p_opts: opts });
 // Administración (la base de datos verifica el rol en cada llamada)
 export const admin = (token, action, args = {}) => rpc('q_admin', { p_token: token, p_action: action, p_args: args }, { timeout: 20000 });
 
@@ -86,6 +92,11 @@ const MSG = {
   moneda_invalida: 'La moneda debe tener de 1 a 8 caracteres.',
   texto_invalido: 'Uno de los textos es demasiado largo (máximo 400 caracteres).',
   valor_invalido: 'Valor no válido.',
+  sala_no_existe: 'No encontramos esa sala. Revisen el código (6 letras y números).',
+  sala_llena: 'Esa sala ya tiene dos jugadores.',
+  nivel_total: 'Esa sala es del nivel +18, que es parte del acceso total.',
+  juego_invalido: 'Ese juego no se puede jugar en dos celulares.',
+  ronda_vieja: 'La partida cambió. Actualizando…',
   red: 'No hay conexión. Revisen su internet e inténtenlo de nuevo.',
 };
 export function errorText(r) {

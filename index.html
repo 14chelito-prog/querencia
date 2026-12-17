@@ -1,11 +1,23 @@
 <!DOCTYPE html>
+<!--
+  QUERENCIA · REDISEÑO "CARTA" — secciones que cambiaron
+  1. Tema: fondo oscuro, acento rosa intenso / rojo vino, títulos en serif (css/styles.css).
+  2. Barra superior: íconos compactos, botón de Mis favoritos y Admin visible también en el celular.
+  3. Portada + bento + "Más juegos" → LA CARTA: panel de información fijo + rueda de categorías y juegos (01).
+  4. "Cómo funciona" → franja "Ustedes": turno, racha, rondas, reto del día y Sorpréndenos.
+  5. Nueva "Carta completa": lista de todos los juegos con vista previa al pasar el mouse (05).
+  6. Ideas, Guía nocturna y Descarga: mismo contenido, menos texto.
+  7. Juegos y tests: naipes con volteo 3D, mazo y descarte, odómetros y split text (02–06).
+  8. Inicio de sesión: igual, con el tema oscuro. Admin: panel renovado (js/admin.js).
+  Juegos, preguntas, cartas, tests y su lógica: sin cambios.
+-->
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Querencia · Juegos para parejas</title>
 <meta name="description" content="Querencia: juegos para parejas. Verdad o reto, ¿qué tanto me conoces?, preguntas profundas, test de compatibilidad por turnos o en dos celulares, 100 ideas de citas y guía nocturna.">
-<meta name="theme-color" content="#2D1B2E">
+<meta name="theme-color" content="#0D0609">
 <meta property="og:title" content="Querencia · Conecta, ríe y juega en pareja">
 <meta property="og:description" content="Juegos, retos, tests y 100 ideas de citas para parejas.">
 <meta property="og:image" content="img/hero.jpg">
@@ -35,7 +47,7 @@
   <div class="auth-panel">
     <div class="auth-form">
       <a class="logo auth-logo" aria-label="Querencia">
-        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#FF5E7E"/></svg>
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#EC2D63"/></svg>
         <span>Querencia</span>
       </a>
       <div id="authBox" aria-live="polite"><p class="muted auth-sub">Cargando…</p></div>
@@ -44,105 +56,85 @@
   </div>
 </section>
 
-<!-- ============================================================ NAV -->
+<!-- ============================================================ BARRA SUPERIOR -->
 <header class="nav" id="nav">
-  <a class="logo" href="#inicio" aria-label="Querencia, inicio">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#FF5E7E"/></svg>
+  <a class="logo" href="#juegos" aria-label="Querencia, la carta">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#EC2D63"/></svg>
     <span>Querencia</span>
   </a>
   <nav class="links" aria-label="Secciones">
-    <a href="#como">Cómo funciona</a><a href="#juegos">Juegos</a><a href="#ideas">Ideas</a><a href="#guia">Guía nocturna</a>
+    <a href="#juegos">Juegos</a><a href="#carta">Carta</a><a href="#ideas">Ideas</a><a href="#guia">Guía</a><a href="#descargar">App</a>
   </nav>
   <div class="nav-r">
-    <button class="lvl-chip" id="lvlChip" title="Tu progreso"><span id="lvlNum">Nv. 1</span><i><b id="lvlBar"></b></i></button>
-    <button class="btn btn-coral btn-sm" data-download>Descargar</button>
+    <button class="nav-ic fav-nav" id="favBtn" aria-label="Mis favoritos" title="Mis favoritos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b class="badge" id="favCount" hidden>0</b></button>
+    <button class="lvl-chip" id="lvlChip" title="Su progreso"><span id="lvlNum">Nv. 1</span><i><b id="lvlBar"></b></i></button>
+    <button class="btn btn-coral btn-sm nav-dl" data-download aria-label="Descargar la app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Descargar</span></button>
   </div>
 </header>
 
 <main>
-<!-- ============================================================ 1. HERO -->
-<section class="hero" id="inicio">
-  <div class="hero-img" role="img" aria-label="Pareja brindando en un mirador"></div>
-  <div class="hero-overlay"></div>
-  <div class="hero-in">
-    <p class="eyebrow light">Juegos para parejas · Suave, Medio y +18</p>
-    <h1>Conecta, ríe y juega en pareja</h1>
-    <p class="hero-sub">Retos, preguntas que acercan, tests para responder juntos y cien ideas de citas. Todo en un solo lugar, en tu celular o tu computadora.</p>
-    <div class="hero-cta">
-      <a class="btn btn-coral btn-lg" href="#juegos">Empezar a jugar</a>
-      <button class="btn btn-glass btn-lg" id="surprise">Sorpréndenos</button>
+<!-- ============================================================ 1. LA CARTA: panel fijo + rueda (01 · CARRUSEL GUIADO POR SCROLL) -->
+<section class="carta" id="juegos" aria-label="La carta de juegos">
+  <div class="carta-snaps" id="cartaSnaps" aria-hidden="true"></div>
+  <div class="carta-sticky">
+    <div class="carta-bg" aria-hidden="true"><i></i><i></i></div>
+    <div class="carta-stage" id="stage" tabindex="0" aria-roledescription="carrusel" aria-label="Categorías">
+      <div class="cwheel" id="cwheel"></div>
+      <div class="cdots" id="cdots" role="tablist" aria-label="Elegir"></div>
+      <p class="carta-hint" id="cartaHint" aria-hidden="true"><i></i>Desliza para girar</p>
     </div>
-    <ul class="hero-stats"><li><b>21</b> juegos</li><li><b>160+</b> ideas</li><li><b>1.000+</b> cartas y preguntas</li></ul>
+    <aside class="info" id="info" aria-live="polite">
+      <div class="info-top">
+        <button class="info-back" id="infoBack" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Categorías</button>
+        <span class="info-kicker" id="infoKicker"></span>
+      </div>
+      <h1 class="info-name" id="infoName">Querencia</h1>
+      <p class="info-line" id="infoLine"></p>
+      <ul class="chips">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M3.5 19c.8-3.2 3-4.8 5.5-4.8s4.7 1.6 5.5 4.8M14.5 14.6c2.6-.4 4.8 1 5.6 4.4"/></svg><b id="chP">2</b><small>jugadores</small></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-7-2.7-7-6.6 0-3.2 2.2-5.3 3.6-7.4.5 1.8 1.6 2.9 2.7 3.2C11 6.6 12.3 4.3 14.6 3c-.3 2.9 1 4.6 2.4 6.4C18.3 11 19 12.5 19 14.4 19 18.3 16 21 12 21z"/></svg><b id="chI">1</b><small>intensidad de 5</small></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3.5h8.5a2 2 0 012 2V17"/></svg><b id="chN">0</b><small id="chNl">cartas</small></li>
+      </ul>
+      <div class="info-acts">
+        <button class="btn btn-coral btn-lg magnetic" id="infoPlay">Jugar</button>
+        <button class="fav-btn" id="infoFav" aria-pressed="false" aria-label="Guardar en Mis favoritos" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+      </div>
+    </aside>
   </div>
 </section>
 
-<!-- ============================================================ 2. CÓMO FUNCIONA (split screen) -->
-<section class="split" id="como">
-  <div class="split-img" role="img" aria-label="Pareja sentada en el Valle de la Luna"><span class="photo-tag">Hecho para jugar juntos</span></div>
-  <div class="split-copy">
-    <p class="eyebrow">Cómo funciona</p>
-    <h2>Tres pasos y ya están jugando</h2>
-    <ol class="steps">
-      <li><div><b>Pongan sus nombres.</b> Las cartas se dirigen a cada uno por su nombre y se adaptan a si son él o ella.</div></li>
-      <li><div><b>Elijan un juego y un nivel.</b> Suave para empezar, Medio para subir la temperatura y +18 protegido con PIN.</div></li>
-      <li><div><b>Un celular o dos.</b> En los tests responden por turnos en un celular, o cada uno en el suyo y ven el resultado al mismo tiempo.</div></li>
-    </ol>
+<!-- ============================================================ 2. USTEDES: turno, racha, rondas y reto del día -->
+<section class="us" id="como" aria-label="Ustedes">
+  <div class="us-in">
     <div class="counters" aria-live="polite">
-      <div class="counter"><span class="c-lbl">Turno de</span><b id="cTurn">Ana</b><button class="mini-link" id="swapTurn">Cambiar turno</button></div>
-      <div class="counter"><span class="c-lbl">Racha</span><b><span id="cStreak">1</span> <small>días</small></b><span class="c-note" id="cStreakNote">¡Sigan así!</span></div>
-      <div class="counter"><span class="c-lbl">Rondas hoy</span><b id="cRounds">0</b><span class="c-note" id="cRank">Rango: Chispa</span></div>
+      <div class="counter"><span class="c-lbl">Turno de</span><b id="cTurn">Ana</b><button class="mini-link" id="swapTurn">Cambiar</button></div>
+      <div class="counter"><span class="c-lbl">Racha</span><b><span id="cStreak">1</span> <small>días</small></b><span class="c-note" id="cStreakNote"></span></div>
+      <div class="counter"><span class="c-lbl">Rondas hoy</span><b id="cRounds">0</b><span class="c-note" id="cRank"></span></div>
     </div>
-    <button class="btn btn-plum" id="editPlayers">Personalizar nombres</button>
+    <article class="daily-card" data-game="daily">
+      <span class="b-tag" id="dailyTag">Hoy</span>
+      <h3>Reto del día</h3>
+      <p class="daily-preview" id="dailyPreview"></p>
+      <button class="btn btn-coral btn-sm magnetic" data-play="daily">Jugar</button>
+    </article>
+    <div class="us-acts">
+      <button class="btn btn-glass magnetic" id="surprise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 5.5L19.5 10 14 12l-2 5.5L10 12 4.5 10 10 8.5z" fill="currentColor"/></svg>Sorpréndenos</button>
+      <button class="btn btn-ghost-light" id="editPlayers">Sus nombres</button>
+    </div>
   </div>
 </section>
 
-<!-- ============================================================ 3. JUEGOS (bento grid) -->
-<section class="games" id="juegos">
-  <div class="sec-head">
-    <p class="eyebrow">Juegos principales</p>
-    <h2>Elijan su forma de jugar</h2>
-  </div>
-  <div class="bento">
-    <article class="b-card b-feat" data-game="vr">
-      <div class="b-img" style="background-image:url(img/verdad-reto.jpg);background-position:55% 30%"></div>
-      <div class="b-body"><span class="b-tag">Destacado · 3 niveles</span><h3>Verdad o Reto</h3><p>Más de 200 cartas que se adaptan a él y a ella. Sumen puntos, usen comodines y paguen penitencias.</p>
-        <div class="b-acts"><button class="btn btn-coral" data-play="vr">Jugar</button><button class="btn btn-ghost-light" data-how="vr">Cómo se juega</button></div></div>
-    </article>
-    <article class="b-card b-med" data-game="know">
-      <div class="b-img" style="background-image:url(img/conocer.jpg);background-position:60% 35%"></div>
-      <div class="b-body"><span class="b-tag">Por turnos o en vivo</span><h3>Qué tanto me conoces</h3><p>Uno responde sobre sí mismo, el otro adivina. En un celular o en dos.</p>
-        <div class="b-acts"><button class="btn btn-coral" data-play="know">Jugar</button><button class="btn btn-ghost-light" data-how="know">Cómo se juega</button></div></div>
-    </article>
-    <article class="b-card b-med2" data-game="deep">
-      <div class="b-img" style="background-image:url(img/profundas.jpg)"></div>
-      <div class="b-body"><span class="b-tag">7 categorías</span><h3>Preguntas profundas</h3><p>Para conocerse de verdad: sueños, infancia, valores e intimidad.</p>
-        <div class="b-acts"><button class="btn btn-coral" data-play="deep">Jugar</button><button class="btn btn-ghost-light" data-how="deep">Cómo se juega</button></div></div>
-    </article>
-    <article class="b-card b-sm" data-game="roulette">
-      <div class="b-img" style="background-image:url(img/ruleta.jpg);background-position:52% 55%"></div>
-      <div class="b-body"><h3>Ruleta de citas</h3>
-        <div class="b-acts"><button class="btn btn-coral btn-sm" data-play="roulette">Jugar</button><button class="btn btn-ghost-light btn-sm" data-how="roulette">Cómo</button></div></div>
-    </article>
-    <article class="b-card b-sm2 b-solid" data-game="daily">
-      <div class="b-body"><span class="b-tag" id="dailyTag">Hoy</span><h3>Reto del día</h3><p class="daily-preview" id="dailyPreview"></p>
-        <div class="b-acts"><button class="btn btn-coral btn-sm" data-play="daily">Jugar</button><button class="btn btn-ghost-light btn-sm" data-how="daily">Cómo</button></div></div>
-    </article>
-    <article class="b-card b-wide" data-game="compat">
-      <div class="b-img" style="background-image:url(img/compat.jpg);background-position:50% 62%"></div>
-      <div class="b-body"><span class="b-tag">Nuevo · en dos celulares</span><h3>Test de compatibilidad</h3><p>Respondan por turnos en un celular o cada uno en el suyo, en vivo.</p>
-        <div class="b-acts"><button class="btn btn-coral" data-play="compat">Jugar</button><button class="btn btn-ghost-light" data-how="compat">Cómo se juega</button></div></div>
-    </article>
-  </div>
-
-  <div class="sec-head small"><p class="eyebrow">Más juegos</p><h3 class="h3">Para que nunca se aburran</h3></div>
-  <div class="more" id="moreGames"></div>
+<!-- ============================================================ 3. LA CARTA COMPLETA (05 · HOVER IMAGE REVEAL) -->
+<section class="menu" id="carta">
+  <div class="sec-head"><p class="eyebrow">La carta completa</p><h2>Veintiún juegos, siete categorías</h2></div>
+  <div class="menu-grid" id="menuList"></div>
 </section>
 
-<!-- ============================================================ 4. MURO DE IDEAS (masonry) -->
+<!-- ============================================================ 4. IDEAS DE CITAS -->
 <section class="wall-sec" id="ideas">
   <div class="sec-head row">
-    <div><p class="eyebrow">Muro de ideas</p><h2>Cien citas y mucho más</h2></div>
-    <p class="wall-count"><b id="doneCount">0</b> ideas cumplidas</p>
+    <div><p class="eyebrow">Muro de ideas</p><h2>Cien citas y más</h2></div>
+    <p class="wall-count"><b id="doneCount">0</b> cumplidas</p>
   </div>
   <div class="filters" role="tablist" aria-label="Filtrar ideas">
     <button class="filter on" data-f="all" role="tab" aria-selected="true">Todas</button>
@@ -151,42 +143,42 @@
     <button class="filter" data-f="charla" role="tab" aria-selected="false">Charla</button>
   </div>
   <div class="wall" id="wall"></div>
-  <div class="center"><button class="btn btn-plum-outline" id="wallMore">Ver más ideas</button></div>
+  <div class="center"><button class="btn btn-ghost-light" id="wallMore">Ver más ideas</button></div>
 </section>
 
-<!-- ============================================================ 5. GUÍA NOCTURNA (editorial) -->
+<!-- ============================================================ 5. GUÍA NOCTURNA -->
 <section class="night" id="guia">
   <div class="ed-grid">
     <div class="ed-head">
-      <p class="eyebrow light">Guía nocturna · Edición especial</p>
-      <h2>El arte de una noche<br><em>sin pantallas</em></h2>
-      <p class="ed-lead">Pequeños rituales para convertir una noche cualquiera en la noche que recordarán. Lean, elijan uno y apaguen el celular.</p>
+      <p class="eyebrow">Guía nocturna</p>
+      <h2>Una noche <em>sin pantallas</em></h2>
+      <p class="ed-lead">Elijan un ritual y apaguen el celular.</p>
     </div>
-    <figure class="ed-img" role="img" aria-label="Mesa con velas para una cena romántica"><figcaption>Una lámpara baja y dos velas bastan.</figcaption></figure>
+    <figure class="ed-img" role="img" aria-label="Mesa con velas para una cena romántica"></figure>
     <blockquote class="ed-quote"><p id="pullQuote">Amar no es mirarse el uno al otro; es mirar juntos en la misma dirección.</p><cite>Antoine de Saint-Exupéry</cite></blockquote>
     <aside class="ritual">
       <p class="eyebrow">Ritual de ambiente</p>
       <h3>Prepara la escena</h3>
       <ul id="ritualList"></ul>
-      <button class="btn btn-coral btn-sm" id="ritualDone">Ritual listo</button>
+      <button class="btn btn-coral btn-sm magnetic" id="ritualDone">Ritual listo</button>
     </aside>
     <article class="tip">
       <span class="tip-num" id="tipNum">01</span>
       <div><h3 id="tipTitle"></h3><p id="tipBody"></p>
-        <div class="tip-acts"><button class="btn btn-light" id="nextTip">Siguiente consejo</button><span class="tip-of" id="tipOf"></span></div></div>
+        <div class="tip-acts"><button class="btn btn-ghost-light btn-sm" id="nextTip">Siguiente consejo</button><span class="tip-of" id="tipOf"></span></div></div>
     </article>
     <figure class="ed-img2" role="img" aria-label="Pareja besándose junto a la ventana"></figure>
   </div>
 </section>
 </main>
 
-<!-- ============================================================ DESCARGA + FOOTER -->
+<!-- ============================================================ 6. DESCARGA -->
 <footer class="foot" id="descargar">
   <div class="dl">
     <div>
-      <p class="eyebrow light">Descarga</p>
-      <h2>Lleva Querencia en tu celular</h2>
-      <p>Instálala gratis en Android, iPhone o tu computadora. Funciona sin conexión y se abre a pantalla completa, como cualquier app.</p>
+      <p class="eyebrow">Descarga</p>
+      <h2>Querencia en su celular</h2>
+      <p>Android, iPhone o computadora. Gratis y sin conexión.</p>
     </div>
     <div class="dl-btns">
       <button class="store" data-download="android"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.48l1.84-3.18a.4.4 0 00-.69-.4l-1.87 3.23A11.5 11.5 0 0012 8.1c-1.74 0-3.38.37-4.88 1.03L5.25 5.9a.4.4 0 00-.69.4L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg><span><small>Descargar para</small>Android</span></button>
@@ -196,8 +188,8 @@
   </div>
   <div class="foot-bottom">
     <span class="logo-txt">Querencia</span>
-    <span>El juego de ser dos. Contenido +18 solo para mayores de edad y siempre con consentimiento.</span>
-    <span class="credits">Fotografías: Unsplash.</span>
+    <span>Contenido +18 solo para mayores de edad y siempre con consentimiento.</span>
+    <span class="credits">Fotos de ambiente: Unsplash.</span>
   </div>
 </footer>
 

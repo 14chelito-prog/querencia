@@ -1,6 +1,6 @@
 # Guía: publicar Querencia con GitHub y Vercel
 
-Querencia v2 es un **sitio estático**: solo archivos HTML, CSS, JavaScript e imágenes. No tiene servidor ni base de datos; el progreso se guarda en el navegador de cada celular. Por eso Vercel lo sirve **al instante, sin esperar a que "despierte"** como pasaba en Render, y el plan gratuito es suficiente.
+Querencia es un **sitio estático**: solo archivos HTML, CSS, JavaScript e imágenes, que Vercel sirve **al instante, sin esperar a que "despierte"** como pasaba en Render. Las cuentas, los códigos, las compras y el contenido de los juegos viven en la base de datos de Supabase: después de publicar, sigan **GUIA_BASE_DE_DATOS.md** (es obligatoria; sin ella la página muestra "Falta conectar la base de datos").
 
 Tiempo estimado: 10 minutos. No necesitas instalar nada.
 

@@ -1,10 +1,10 @@
 // =====================================================================
 //  QUERENCIA v2 · Aplicación (sitio estático: funciona en Vercel, GitHub Pages o cualquier hosting)
-//  El progreso se guarda en el navegador y, si configuras Supabase en js/config.js, también en la nube.
+//  Se entra con usuario y PIN (ver js/acceso.js). El contenido de los juegos llega desde la base de datos
+//  solo para cuentas con acceso vigente, y el progreso se guarda en el navegador y en la nube.
 // =====================================================================
-import * as B from './base.js';
-import * as X from './extra.js';
 import * as Cloud from './cloud.js';
+import * as Acc from './acceso.js';
 
 // ------------------------------------------------------------- Utilidades
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,105 +24,22 @@ const ICON = {
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-6-4-9-7.4-9-10.8C3 6.6 5 4.7 7.4 4.7c1.9 0 3.6 1.2 4.6 2.9 1-1.7 2.7-2.9 4.6-2.9C19 4.7 21 6.6 21 9.2 21 12.6 18 16 12 20z" fill="#FF5E7E"/></svg>',
 };
 
-// ------------------------------------------------------------- Estado persistente
-// ------------------------------------------------------------- Inicio de sesión (cuentas guardadas en este dispositivo)
-// Sitio estático: no hay servidor, así que cada cuenta vive en el navegador. La contraseña se guarda cifrada
-// (PBKDF2 con SHA-256 y sal aleatoria) y cada cuenta tiene su propio progreso.
-const USERS_KEY = 'querencia2_users', SESSION_KEY = 'querencia2_session', TOKEN_KEY = 'querencia2_token', GUEST = '__guest';
-const CLOUD = Cloud.enabled();
-const readUsers = () => { try { return JSON.parse(localStorage.getItem(USERS_KEY) || '{}'); } catch { return {}; } };
-const writeUsers = (u) => { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch { } };
-const b64 = (u8) => btoa(String.fromCharCode(...u8));
-async function hashPass(pass, salt) {
-  if (globalThis.crypto?.subtle) {
-    const enc = new TextEncoder(), key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' }, key, 256);
-    return b64(new Uint8Array(bits));
-  }
-  return 'f' + hashStr(salt + pass).toString(16);
-}
-function authGate() {
-  const auth = $('#auth'), sess = localStorage.getItem(SESSION_KEY);
-  if (CLOUD) $('.auth-note').textContent = 'Su cuenta se guarda en la nube: pueden entrar desde cualquier celular o computadora.';
-  if (sessionStorage.getItem('q2_expired')) { sessionStorage.removeItem('q2_expired'); $('#authErr').textContent = 'Su sesión terminó. Inicien sesión otra vez.'; }
-  if (sess && (sess === GUEST || (CLOUD ? localStorage.getItem(TOKEN_KEY) : readUsers()[sess]))) { auth.hidden = true; document.body.classList.remove('lock'); return Promise.resolve(sess); }
-  return new Promise(resolve => {
-    let mode = 'login';
-    const form = $('#authForm'), u = $('#authUser'), pw = $('#authPass'), pw2 = $('#authPass2'), err = $('#authErr'), btn = $('#authSubmit');
-    const setMode = (m) => {
-      mode = m; err.textContent = '';
-      $$('.auth-tabs button').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', String(b.dataset.mode === m)); });
-      $('#authPass2Field').hidden = m === 'login';
-      pw.autocomplete = m === 'login' ? 'current-password' : 'new-password';
-      $('#authTitle').textContent = m === 'login' ? 'Bienvenidos de nuevo' : 'Creen su cuenta';
-      $('#authSub').textContent = m === 'login' ? 'Inicien sesión para seguir con su nivel, su racha y sus citas cumplidas.' : 'Una cuenta para los dos: ahí se guardan su nivel, su racha y las citas que cumplan.';
-      btn.textContent = m === 'login' ? 'Entrar' : 'Crear cuenta';
-      $('#authSwitch').innerHTML = m === 'login' ? '¿Primera vez? <button type="button" class="mini-link" data-mode="register">Crear una cuenta</button>' : '¿Ya tienen cuenta? <button type="button" class="mini-link" data-mode="login">Iniciar sesión</button>';
-    };
-    form.addEventListener('click', e => { const m = e.target.closest('[data-mode]'); if (m) setMode(m.dataset.mode); });
-    $('#authEye').onclick = (e) => { const show = pw.type === 'password'; pw.type = pw2.type = show ? 'text' : 'password'; e.currentTarget.classList.toggle('on', show); e.currentTarget.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); };
-    const fail = (m) => { err.textContent = m; form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake'); vib([40, 40, 40]); };
-    const done = (name) => { try { localStorage.setItem(SESSION_KEY, name); } catch { } auth.classList.add('out'); document.body.classList.remove('lock'); setTimeout(() => { auth.hidden = true; }, 450); resolve(name); };
-    form.onsubmit = async (e) => {
-      e.preventDefault();
-      const name = u.value.trim().toLowerCase(), pass = pw.value;
-      if (!/^[a-z0-9._-]{3,24}$/.test(name)) return fail('El usuario debe tener de 3 a 24 letras o números, sin espacios.');
-      if (pass.length < 4) return fail('La contraseña debe tener al menos 4 caracteres.');
-      if (mode === 'register' && pass !== pw2.value) return fail('Las contraseñas no coinciden.');
-      btn.disabled = true;
-      if (CLOUD) {
-        btn.textContent = mode === 'login' ? 'Entrando…' : 'Creando cuenta…';
-        const r = await (mode === 'login' ? Cloud.login(name, pass) : Cloud.register(name, pass));
-        btn.disabled = false; btn.textContent = mode === 'login' ? 'Entrar' : 'Crear cuenta';
-        if (!r.ok || !r.token) return fail(Cloud.errorText(r));
-        try { localStorage.setItem(TOKEN_KEY, r.token); } catch { }
-        return done(r.username);
-      }
-      const users = readUsers();
-      try {
-        if (mode === 'register') {
-          if (users[name]) return fail('Ese usuario ya existe en este dispositivo. Inicien sesión.');
-          if (pass !== pw2.value) return fail('Las contraseñas no coinciden.');
-          const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
-          users[name] = { salt, hash: await hashPass(pass, salt), created: Date.now() };
-          // La primera cuenta del dispositivo se queda con el progreso que ya tenían sin cuenta.
-          const legacy = localStorage.getItem('querencia2');
-          if (legacy && Object.keys(users).length === 1 && !localStorage.getItem('querencia2:' + name)) localStorage.setItem('querencia2:' + name, legacy);
-          writeUsers(users); return done(name);
-        }
-        const rec = users[name];
-        if (rec?.lockUntil > Date.now()) return fail(`Demasiados intentos. Esperen ${Math.ceil((rec.lockUntil - Date.now()) / 1000)} segundos.`);
-        if (!rec || await hashPass(pass, rec.salt) !== rec.hash) {
-          if (rec) { rec.fails = (rec.fails || 0) + 1; if (rec.fails >= 5) { rec.fails = 0; rec.lockUntil = Date.now() + 60000; } writeUsers(users); }
-          return fail('Usuario o contraseña incorrectos.');
-        }
-        rec.fails = 0; rec.lockUntil = 0; writeUsers(users); done(name);
-      } finally { btn.disabled = false; }
-    };
-    $('#authGuest').onclick = () => done(GUEST);
-    if (matchMedia('(min-width: 761px)').matches) setTimeout(() => u.focus(), 60);
-  });
-}
-async function logout() {
-  if (CLOUD_ON) { await pushNow(); await Cloud.logout(TOKEN); }
-  try { localStorage.removeItem(SESSION_KEY); localStorage.removeItem(TOKEN_KEY); } catch { }
-  sessionStorage.removeItem('q2_x'); location.reload();
-}
-const accountHTML = () => `<div class="panel"><b>Cuenta</b><p class="muted" style="font-size:.9rem;margin:4px 0 10px">${USER === GUEST ? 'Están jugando sin cuenta. Su progreso se guarda en este dispositivo.' : `Sesión iniciada como <b>${esc(USER)}</b>.`}${CLOUD_ON ? `<br><span data-sync>${syncText()}</span>` : ''}</p>
-  <button class="btn btn-plum-outline btn-sm" data-logout>${USER === GUEST ? 'Iniciar sesión o crear cuenta' : 'Cerrar sesión'}</button></div>`;
+// ------------------------------------------------------------- Acceso (usuario + PIN, códigos y compras: js/acceso.js)
+const ACC = await Acc.start();
+const B = ACC.B, X = ACC.X, USER = ACC.user, TOKEN = ACC.token;
+const CAN_X = ACC.me.plan === 'total';   // el nivel +18 solo llega con acceso total
+const accountHTML = () => Acc.accountHTML(`<span data-sync>${syncText()}</span>`);
+async function logout() { await Acc.logout(() => pushNow()); }
 document.addEventListener('click', e => { if (e.target.closest('[data-logout]')) logout(); });
 
-const USER = await authGate();
-
 // ------------------------------------------------------------- Estado (uno por cuenta)
-const KEY = USER === GUEST ? 'querencia2' : 'querencia2:' + USER;
+const KEY = 'querencia2:' + USER;
 const DEF = { players: [{ name: 'Ana', g: 'm' }, { name: 'Luis', g: 'h' }], turn: 0, xp: 0, streak: 1, last: null, rounds: { day: '', n: 0 }, total: 0, done: [], daily: {}, adult: false, pin: null, ritual: [], tip: 0, best: 0 };
 const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 let S = { ...DEF, ...(readJSON(KEY) || {}) };
 
 // Nube: el progreso se descarga al entrar y se sube unos segundos después de cada cambio.
-const TOKEN = localStorage.getItem(TOKEN_KEY);
-const CLOUD_ON = CLOUD && USER !== GUEST && !!TOKEN;
+const CLOUD_ON = !!TOKEN;
 const DIRTY_KEY = 'querencia2_dirty:' + USER;
 let syncState = 'ok', pushTimer = null;
 const syncText = () => ({ ok: 'Progreso guardado en la nube.', pend: 'Guardando en la nube…', off: 'Sin conexión: se guardará en la nube cuando vuelva internet.' })[syncState];
@@ -141,18 +58,15 @@ async function pushNow(keepalive = false) {
   else if (r.error === 'sesion') sessionEnded();
   else setSync('off');
 }
-function sessionEnded() {
-  try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(SESSION_KEY); } catch { }
-  sessionStorage.setItem('q2_expired', '1'); location.reload();
-}
+const sessionEnded = () => Acc.sessionEnded();
 if (CLOUD_ON) {
   const r = await Cloud.load(TOKEN);
   if (r.ok) {
     const remote = r.data && typeof r.data === 'object' && Object.keys(r.data).length ? r.data : null;
     const local = readJSON(KEY), dirty = localStorage.getItem(DIRTY_KEY);
     if (!remote) {
-      // Primera vez en la nube: suben el progreso que ya tenían en este dispositivo (con cuenta local o sin cuenta).
-      S = { ...DEF, ...(local || readJSON('querencia2') || {}) };
+      // Primera vez en la nube: suben el progreso que ya tenían en este dispositivo.
+      S = { ...DEF, ...(local || {}) };
       try { localStorage.setItem(DIRTY_KEY, '1'); } catch { }
     } else if (dirty && local) S = { ...DEF, ...mergeState(remote, local) };
     else S = { ...DEF, ...remote };
@@ -244,8 +158,18 @@ async function hashPin(pin) {
   if (crypto?.subtle) { const h = await crypto.subtle.digest('SHA-256', data); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
   return 'f' + hashStr('querencia·' + pin).toString(16);
 }
-const unlocked = () => S.adult && sessionStorage.getItem('q2_x') === '1';
+const unlocked = () => CAN_X && S.adult && sessionStorage.getItem('q2_x') === '1';
 function gateAdult(body, onOk, onCancel) {
+  if (!CAN_X) {
+    // Cuenta con acceso básico: el contenido +18 ni siquiera se descargó.
+    body.innerHTML = `<div class="panel plum" style="max-width:460px;margin:0 auto">
+      <p class="eyebrow light">${ICON.lock.replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} Acceso total</p>
+      <h3 style="margin-bottom:10px">El nivel +18 es parte del acceso total</h3>
+      <p style="opacity:.8;margin-bottom:16px">Su cuenta tiene acceso básico. Canjeen un código de acceso total o compren un plan para desbloquear todos los niveles.</p>
+      <div class="acts"><button class="btn btn-light" id="pinCancel">Volver</button><button class="btn btn-light" data-acc="buy">Comprar</button><button class="btn btn-coral" data-acc="redeem">Canjear código</button></div></div>`;
+    $('#pinCancel', body).onclick = onCancel;
+    return;
+  }
   const first = !S.adult || !S.pin;
   body.innerHTML = `<div class="panel plum" style="max-width:460px;margin:0 auto">
     <p class="eyebrow light">${ICON.lock.replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px"')} Contenido protegido</p>
@@ -1087,6 +1011,14 @@ const nav = $('#nav');
 const onScroll = () => nav.classList.toggle('solid', scrollY > innerHeight * .6);
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 paintCounters(); renderDailyPreview(); renderWall(); paintTip(); paintRitual();
+
+// Botones de cuenta y administración en la barra superior
+const ADMIN = ACC.me.role === 'admin' || ACC.me.role === 'superadmin';
+$('.nav-r').insertAdjacentHTML('afterbegin', `${ADMIN ? '<button class="btn btn-plum btn-sm nav-admin" data-acc="admin">Admin</button>' : ''}
+  <button class="acc-btn" data-acc="account" aria-label="Mi cuenta" title="Mi cuenta"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`);
+Acc.notices(toast);
+Acc.watch(ACC.offline);
+if (ACC.offline) toast('Sin conexión: están jugando con la copia guardada en este dispositivo.', 4000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 
 // Enlaces de "dos celulares": ?j=compat&s=...&a=...&n=...
@@ -1095,5 +1027,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   if (!j || !G[j]) return;
   const link = { s: q.get('s'), a: q.get('a'), n: q.get('n') || 'Tu pareja', b: q.get('b'), m: q.get('m') || 'Yo', l: q.get('l') };
   if (!/^\d+$/.test(link.s || '') || (link.a && !/^[0-3]+$/.test(link.a)) || (link.b && !/^[0-3]+$/.test(link.b)) || (link.l && !/^[smx]$/.test(link.l))) return;
+  if (link.l === 'x' && !CAN_X) { toast('Este enlace es del nivel +18, que es parte del acceso total.', 4500); history.replaceState(null, '', location.pathname); return; }
   openGame(j, { link });
 })();

@@ -24,7 +24,7 @@
 <body class="lock">
 
 <!-- ============================================================ INICIO DE SESIÓN (mitad foto, mitad formulario) -->
-<section class="auth" id="auth" aria-labelledby="authTitle">
+<section class="auth" id="auth" aria-label="Acceso a Querencia">
   <div class="auth-img" role="img" aria-label="Una pareja dándose un beso en un parque">
     <div class="auth-img-copy">
       <p class="eyebrow light">Juegos para parejas</p>
@@ -33,31 +33,14 @@
     </div>
   </div>
   <div class="auth-panel">
-    <form class="auth-form" id="authForm" novalidate>
+    <div class="auth-form">
       <a class="logo auth-logo" aria-label="Querencia">
         <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 30c-7-4.6-10.5-8.6-10.5-12.6 0-3 2.3-5.2 5.1-5.2 2.2 0 4.2 1.4 5.4 3.4 1.2-2 3.2-3.4 5.4-3.4 2.8 0 5.1 2.2 5.1 5.2 0 4-3.5 8-10.5 12.6z" fill="#FF5E7E"/></svg>
         <span>Querencia</span>
       </a>
-      <h1 id="authTitle">Bienvenidos de nuevo</h1>
-      <p class="muted auth-sub" id="authSub">Inicien sesión para seguir con su nivel, su racha y sus citas cumplidas.</p>
-      <div class="seg auth-tabs" role="tablist">
-        <button type="button" class="on" data-mode="login" role="tab" aria-selected="true">Iniciar sesión</button>
-        <button type="button" data-mode="register" role="tab" aria-selected="false">Crear cuenta</button>
-      </div>
-      <div class="field"><label for="authUser">Usuario</label>
-        <input class="input" id="authUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" placeholder="Ej.: anayluis" required></div>
-      <div class="field"><label for="authPass">Contraseña</label>
-        <div class="pass-wrap"><input class="input" id="authPass" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="Mínimo 4 caracteres" required>
-          <button type="button" class="pass-eye" id="authEye" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></div></div>
-      <div class="field" id="authPass2Field" hidden><label for="authPass2">Repetir contraseña</label>
-        <input class="input" id="authPass2" type="password" autocomplete="new-password" maxlength="64" placeholder="Escríbela otra vez"></div>
-      <p class="auth-err" id="authErr" role="alert"></p>
-      <button class="btn btn-coral btn-lg btn-block" id="authSubmit" type="submit">Entrar</button>
-      <p class="auth-switch" id="authSwitch">¿Primera vez? <button type="button" class="mini-link" data-mode="register">Crear una cuenta</button></p>
-      <div class="auth-or"><span>o</span></div>
-      <button class="btn btn-plum-outline btn-block" id="authGuest" type="button">Entrar sin cuenta</button>
-      <p class="auth-note">Las cuentas se guardan solo en este dispositivo.</p>
-    </form>
+      <div id="authBox" aria-live="polite"><p class="muted auth-sub">Cargando…</p></div>
+      <noscript><p class="auth-err">Para entrar, activen JavaScript en su navegador.</p></noscript>
+    </div>
   </div>
 </section>
 

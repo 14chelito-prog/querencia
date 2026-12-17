@@ -1,48 +1,94 @@
 // =====================================================================
 //  QUERENCIA · Conexión con la base de datos (Supabase)
-//  Solo se activa si js/config.js tiene QUERENCIA_SUPABASE_URL y QUERENCIA_SUPABASE_KEY.
-//  Habla con las funciones de supabase/schema.sql mediante la API REST de Supabase (sin librerías).
+//  Habla con las funciones de supabase/esquema.sql mediante la API REST de Supabase (sin librerías).
+//  Toda la seguridad vive en la base de datos: esta página solo envía usuario, PIN y el token de sesión.
 // =====================================================================
 const cfg = () => ({
   url: String(window.QUERENCIA_SUPABASE_URL || '').trim().replace(/\/+$/, ''),
   key: String(window.QUERENCIA_SUPABASE_KEY || '').trim(),
 });
-export const enabled = () => { const { url, key } = cfg(); return /^https?:\/\//.test(url) && key.length > 20; };
+export const enabled = () => { const { url, key } = cfg(); return /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(url) && key.length > 20; };
 
-async function rpc(fn, args, { timeout = 10000, keepalive = false } = {}) {
+async function rpc(fn, args = {}, { timeout = 12000, keepalive = false } = {}) {
   const { url, key } = cfg();
   const headers = { 'Content-Type': 'application/json', apikey: key };
   // Las claves antiguas ("anon", un JWT) también van en Authorization; las nuevas (sb_publishable_...) no.
   if (!key.startsWith('sb_')) headers.Authorization = 'Bearer ' + key;
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(args), signal: ctl.signal, keepalive });
+    const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(args), signal: ctl.signal, keepalive, credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) {
       const e = await r.json().catch(() => ({}));
       console.warn('[Querencia] Supabase', fn, r.status, e.message || '');
-      return { ok: false, error: 'servidor', status: r.status, detail: e.message || '' };
+      return { ok: false, error: 'servidor', status: r.status };
     }
-    return await r.json();
+    const j = await r.json();
+    return j && typeof j === 'object' ? j : { ok: false, error: 'servidor' };
   } catch {
     return { ok: false, error: 'red' };
   } finally { clearTimeout(t); }
 }
 
-export const register = (username, password) => rpc('q_register', { p_username: username, p_password: password });
-export const login = (username, password) => rpc('q_login', { p_username: username, p_password: password });
+// Cuenta
+export const login = (username, pin) => rpc('q_login', { p_username: username, p_pin: pin });
+export const registerCode = (code, username, pin) => rpc('q_register_code', { p_code: code, p_username: username, p_pin: pin });
+export const me = (token) => rpc('q_me', { p_token: token }, { timeout: 8000 });
+export const content = (token) => rpc('q_content', { p_token: token }, { timeout: 15000 });
+export const redeem = (token, code) => rpc('q_redeem', { p_token: token, p_code: code });
+export const changePin = (token, oldPin, newPin) => rpc('q_change_pin', { p_token: token, p_old: oldPin, p_new: newPin });
+export const logout = (token) => rpc('q_logout', { p_token: token }, { timeout: 4000 });
+// Progreso
 export const load = (token) => rpc('q_load', { p_token: token }, { timeout: 6000 });
 export const save = (token, data, keepalive = false) => rpc('q_save', { p_token: token, p_data: data }, { keepalive });
-export const logout = (token) => rpc('q_logout', { p_token: token }, { timeout: 4000 });
+// Tienda
+export const publicInfo = () => rpc('q_public_info');
+export const orderCreate = (o) => rpc('q_order_create', { p_plan_id: o.plan, p_method: o.method, p_name: o.name, p_contact: o.contact, p_reference: o.reference || '', p_receipt: o.receipt || '' }, { timeout: 30000 });
+export const orderStatus = (order, key) => rpc('q_order_status', { p_order: order, p_key: key });
+// Administración (la base de datos verifica el rol en cada llamada)
+export const admin = (token, action, args = {}) => rpc('q_admin', { p_token: token, p_action: action, p_args: args }, { timeout: 20000 });
 
-// Mensajes para la pantalla de inicio de sesión
+const MSG = {
+  credenciales: 'Usuario o PIN incorrectos.',
+  usuario_invalido: 'El usuario debe tener de 3 a 24 letras o números, sin espacios.',
+  pin_invalido: 'El PIN debe tener de 4 a 8 números.',
+  pin_actual: 'El PIN actual no es correcto.',
+  pin_admin_corto: 'Las cuentas de administración necesitan un PIN de al menos 6 números.',
+  usuario_existe: 'Ese usuario ya existe. Elijan otro.',
+  cuenta_desactivada: 'Esta cuenta está desactivada. Escriban a quien administra la página.',
+  codigo_invalido: 'Ese código no existe. Revisen que esté bien escrito.',
+  codigo_usado: 'Ese código ya fue usado.',
+  codigo_revocado: 'Ese código fue anulado.',
+  codigo_vencido: 'Ese código ya venció.',
+  registro_cerrado: 'Por ahora no se pueden crear cuentas nuevas.',
+  ventas_cerradas: 'Por ahora no hay ventas. Vuelvan más tarde.',
+  demasiados_intentos: 'Demasiados intentos seguidos. Esperen unos minutos e inténtenlo otra vez.',
+  plan_invalido: 'Elijan un plan.',
+  metodo_invalido: 'Elijan cómo van a pagar.',
+  nombre_invalido: 'Escriban su nombre (de 2 a 60 letras).',
+  contacto_invalido: 'Escriban un WhatsApp, teléfono o correo para avisarles.',
+  referencia_invalida: 'El número de operación es demasiado largo.',
+  comprobante_invalido: 'La foto del comprobante no es válida. Prueben con otra imagen.',
+  falta_comprobante: 'Escriban el número de operación o suban la foto del comprobante.',
+  pedido_no_encontrado: 'No encontramos ese pedido. Revisen el número y la clave.',
+  sesion: 'Su sesión terminó. Inicien sesión otra vez.',
+  sin_acceso: 'Su acceso terminó.',
+  sin_permiso: 'No tienen permiso para esto.',
+  solo_superadmin: 'Solo el superadministrador puede hacer esto.',
+  no_superadmin: 'No se puede hacer eso con esta cuenta.',
+  no_existe: 'No existe.',
+  ya_revisado: 'Este pedido ya fue revisado.',
+  rol_invalido: 'Rol no válido.',
+  cantidad_invalida: 'La cantidad debe ser de 1 a 200.',
+  dias_invalidos: 'Los días deben ser de 1 a 3650.',
+  planes_invalidos: 'Revisen los planes: cada uno necesita nombre, precio y un identificador único.',
+  imagen_invalida: 'La imagen del QR no es válida (JPG, PNG o WEBP, máximo 500 KB).',
+  enlace_invalido: 'El enlace de pago debe empezar con https://',
+  moneda_invalida: 'La moneda debe tener de 1 a 8 caracteres.',
+  texto_invalido: 'Uno de los textos es demasiado largo (máximo 400 caracteres).',
+  valor_invalido: 'Valor no válido.',
+  red: 'No hay conexión. Revisen su internet e inténtenlo de nuevo.',
+};
 export function errorText(r) {
-  switch (r.error) {
-    case 'usuario_invalido': return 'El usuario debe tener de 3 a 24 letras o números, sin espacios.';
-    case 'pass_invalida': return 'La contraseña debe tener entre 4 y 72 caracteres.';
-    case 'usuario_existe': return 'Ese usuario ya existe. Elijan otro o inicien sesión.';
-    case 'credenciales': return 'Usuario o contraseña incorrectos.';
-    case 'bloqueado': return `Demasiados intentos. Esperen ${r.segundos || 60} segundos.`;
-    case 'red': return 'No hay conexión. Revisen su internet e inténtenlo de nuevo.';
-    default: return 'No se pudo conectar con la base de datos. Inténtenlo en un momento.';
-  }
+  if (r?.error === 'bloqueado') { const s = r.segundos || 60; return `Cuenta bloqueada por varios intentos fallidos. Esperen ${s >= 120 ? Math.ceil(s / 60) + ' minutos' : s + ' segundos'}.`; }
+  return MSG[r?.error] || 'No se pudo conectar con la base de datos. Inténtenlo en un momento.';
 }

@@ -1,17 +1,25 @@
 # Evita que el proyecto gratuito de Supabase se pause por inactividad (se pausa tras 7 días sin uso).
-# Cada 3 días hace una consulta pequeña a la base de datos. No necesita configuración:
+# Cada día hace una consulta pequeña a la base de datos. No necesita configuración:
 # toma la dirección y la clave pública de js/config.js. Si Supabase no está configurado, no hace nada.
+# Si la base de datos no responde, la ejecución falla (GitHub avisa por correo) y el registro dice cómo reactivarla.
 name: Mantener Supabase activo
 on:
   schedule:
-    - cron: '17 15 */3 * *'
+    - cron: '17 15 * * *'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # En repositorios públicos, GitHub apaga las tareas programadas tras 60 días sin cambios.
+      # Volver a activarla desde aquí la mantiene encendida. Si no se puede, sigue igual.
+      - name: Mantener encendida esta tarea
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mantener-supabase.yml/enable" || echo "No se pudo renovar la tarea; no afecta la consulta."
       - name: Consultar la base de datos
         run: bash .github/workflows/ping-supabase.sh
